@@ -45,6 +45,15 @@ htmlcov/
 # --- Claude Code: personal settings only (shared .claude/settings.json is kept)
 .claude/settings.local.json
 
+# --- Project-local Claude Code add-ons (vendored in .claude/, see .claude/VENDORED.md)
+# Their runtime state stays in the project instead of the user's home folder,
+# but it is machine-local: don't commit it.
+.claude/skills/impeccable/scripts/bin/
+.impeccable/home/
+.impeccable/*.cache.json
+.ponytail/
+graphify-out/
+
 # --- OS metadata -------------------------------------------------------------
 .DS_Store
 ._*

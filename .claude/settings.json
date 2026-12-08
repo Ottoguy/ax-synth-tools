@@ -1,0 +1,108 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null || exit 0; CLAUDE_CONFIG_DIR=\"$CLAUDE_PROJECT_DIR/.ponytail/state\" XDG_CONFIG_HOME=\"$CLAUDE_PROJECT_DIR/.ponytail/config\" node \"$CLAUDE_PROJECT_DIR/.claude/ponytail-hooks/ponytail-activate.js\"",
+            "timeout": 15,
+            "statusMessage": "Loading ponytail mode..."
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "L=\"$CLAUDE_PROJECT_DIR/.claude/skills/impeccable/scripts/impeccable\"; [ -f \"$L\" ] || exit 0; IMPECCABLE_HOOK_HARNESS=claude sh \"$L\" hook",
+            "timeout": 5,
+            "statusMessage": "Preparing build session"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$CLAUDE_PROJECT_DIR/.venv/Scripts/graphify.exe\"; [ -f \"$G\" ] || G=\"$CLAUDE_PROJECT_DIR/.venv/bin/graphify\"; [ -f \"$G\" ] || exit 0; exec \"$G\" hook-guard compact",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null || exit 0; CLAUDE_CONFIG_DIR=\"$CLAUDE_PROJECT_DIR/.ponytail/state\" XDG_CONFIG_HOME=\"$CLAUDE_PROJECT_DIR/.ponytail/config\" node \"$CLAUDE_PROJECT_DIR/.claude/ponytail-hooks/ponytail-subagent.js\"",
+            "timeout": 15,
+            "statusMessage": "Loading ponytail mode..."
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null || exit 0; CLAUDE_CONFIG_DIR=\"$CLAUDE_PROJECT_DIR/.ponytail/state\" XDG_CONFIG_HOME=\"$CLAUDE_PROJECT_DIR/.ponytail/config\" node \"$CLAUDE_PROJECT_DIR/.claude/ponytail-hooks/ponytail-mode-tracker.js\"",
+            "timeout": 15,
+            "statusMessage": "Tracking ponytail mode..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$CLAUDE_PROJECT_DIR/.venv/Scripts/graphify.exe\"; [ -f \"$G\" ] || G=\"$CLAUDE_PROJECT_DIR/.venv/bin/graphify\"; [ -f \"$G\" ] || exit 0; exec \"$G\" hook-guard search",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$CLAUDE_PROJECT_DIR/.venv/Scripts/graphify.exe\"; [ -f \"$G\" ] || G=\"$CLAUDE_PROJECT_DIR/.venv/bin/graphify\"; [ -f \"$G\" ] || exit 0; exec \"$G\" hook-guard read",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "L=\"$CLAUDE_PROJECT_DIR/.claude/skills/impeccable/scripts/impeccable\"; [ -f \"$L\" ] || exit 0; IMPECCABLE_HOOK_HARNESS=claude sh \"$L\" hook",
+            "timeout": 5,
+            "statusMessage": "Checking UI changes"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "L=\"$CLAUDE_PROJECT_DIR/.claude/skills/impeccable/scripts/impeccable\"; [ -f \"$L\" ] || exit 0; IMPECCABLE_HOOK_HARNESS=claude sh \"$L\" hook",
+            "timeout": 30,
+            "statusMessage": "Design deep pass"
+          }
+        ]
+      }
+    ]
+  }
+}
