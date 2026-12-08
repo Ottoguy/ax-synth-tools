@@ -66,6 +66,8 @@ class WebModel(unittest.TestCase):
         import build_web_model
         members = [e for e in P2.values() if e["union"] and e["union"][1] > 0]
         self.assertFalse([e for e in members if e["simple"] and (e.get("schemaOnly") or build_web_model.shown_max(e) > 32000)])
+        # (shown_max can no longer exceed 32000: the formerly raw-valued ones now have labels or an offset)
+        self.assertFalse([p for p, e in P2.items() if e["simple"] and e.get("enumSource") == "knowledge" and e["range"][1] > 32000])
         self.assertEqual(sum(1 for e in members if not e["simple"]), 261)
         self.assertFalse(P2["fm.pat.mfx.equalizer-loFreq"]["simple"])        # raw 32768/32769 on screen
         self.assertFalse(P2["fm.pat.mfx.superFilter-rateNote"]["simple"])    # tempo-sync, not in the manual
@@ -80,9 +82,9 @@ class WebModel(unittest.TestCase):
         P2 = MODEL["params"]
         self.assertFalse([p for p, e in P2.items() if not e["hidden"] and build_web_model.shown_max(e) > 32000])
         for p, e in P2.items():
-            if e.get("enumSource", "").startswith("script:") or (e.get("enumSource") == "knowledge" and e["union"]):
+            if e["union"] and e["enum"]:
                 self.assertEqual(len(e["enum"]), e["range"][1] - e["range"][0] + 1, p)
-        self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-pan"]["enumSource"], "script:panTable")   # Script.xml l.21478 etc.
+        self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-pan"]["enum"][64], "0")                 # panTable, Script.xml l.21478
         self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-pan"]["range"], [32768, 32895])
         self.assertEqual(P2["fm.pat.mfx.equalizer-loFreq"]["enum"], ["200 Hz", "400 Hz"])          # Editor manual
         self.assertEqual(P2["fm.pat.mfx.reverb-type"]["enum"], ["ROOM1", "ROOM2", "STAGE1", "STAGE2", "HALL1", "HALL2"])
@@ -94,6 +96,60 @@ class WebModel(unittest.TestCase):
         self.assertEqual(P2["fm.pat.mfx.tapeEcho-panM"]["label"], "Head M Pan")
         self.assertEqual(P2["fm.pat.mfx.rotary-twLevel"]["label"], "Tweeter Level")
         self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-ampMiddle"]["label"], "Pre Amp Middle")
+
+    def test_effect_values_bound_to_a_longer_script_table_show_its_items(self):
+        """BUG (test-reviewer 2026-12-08): Script.xml binds these effect sliders
+        to a string table that is longer than the range (freq200-BypassTable
+        l.14015 has 18 items for 17 values, degreeTable 181 for 91, panTable 129
+        for 128, integerTable 9 for 4/6), so Schema.parameters gives no labels
+        and the editor shows 0..n-1. The Editor indexes these tables from the
+        range start (rateHz-10.00Table l.14306 has exactly 200 items for raw
+        32769..32968), and the Editor manual agrees: 'Mid1 Freq 200–8000 Hz',
+        'Phase 0–180 deg', 'Step 01–16 L64–63R', infinite phaser 'Mode 1, 2, 3, 4'."""
+        import re as _re
+        ui, tables = S.data["ui_bindings"], S.data["stringTables"]
+        unlabelled = []
+        for path, e in MODEL["params"].items():
+            if e["enum"] or e["hidden"] or not e["range"]:
+                continue
+            refs = [r for r in (ui.get(_re.sub(r"\[\d+\]", "[]", path)) or {}).get("stringTableRefs", []) if r in tables]
+            if len(refs) == 1 and len([x for x in tables[refs[0]]["items"] if x]) >= e["range"][1] - e["range"][0] + 1:
+                unlabelled.append(path)
+        self.assertEqual(unlabelled, [])
+        P2 = MODEL["params"]
+        self.assertEqual((P2["fm.pat.mfx.equalizer-mid1Freq"]["enum"] or [None])[-1], "8000 Hz")
+        self.assertEqual((P2["fm.pat.mfx.autoWah-phs"]["enum"] or [None])[-1], "180")
+        self.assertEqual((P2["fm.pat.mfx.stepPan-step01"]["enum"] or [None] * 128)[64], "0")
+        self.assertEqual(P2["fm.pat.mfx.infinitePhaser-mode"]["enum"], ["1", "2", "3", "4"])
+
+    def test_long_table_labels_span_the_editor_manual_ranges(self):
+        """Both ends of the newly labelled long-table values match the Editor
+        manual's printed range (editor-manual.pdf.txt l.2418 'Mid1 Freq
+        200–8000 Hz', l.3340 'Phase 0–180 deg', l.3111 'Step 01–16 L64–63R'):
+        the table is indexed from the range start and cut at the range end."""
+        P2 = MODEL["params"]
+        for path, first, last, n in (("fm.pat.mfx.equalizer-mid1Freq", "200 Hz", "8000 Hz", 17),
+                                     ("fm.pat.mfx.autoWah-phs", "0", "180", 91),
+                                     ("fm.pat.mfx.stepPan-step01", "L64", "63R", 128),
+                                     ("fm.pat.mfx.stepPan-step16", "L64", "63R", 128)):
+            e = P2[path]["enum"]
+            self.assertEqual((e[0], e[-1], len(e)), (first, last, n), path)
+            self.assertEqual(P2[path]["range"][1] - P2[path]["range"][0] + 1, n, path)
+
+    def test_effect_members_of_one_type_have_distinct_labels(self):
+        """BUG (test-reviewer 2026-12-08): an Editor-manual row naming a range
+        of values ('Step 01–16', editor-manual.pdf.txt l.2626/3024/3111/3147/5286;
+        'Delay 1–4 Time') labels all 16 (4) sliders identically, so the user
+        can't tell the steps apart (Effects tab, Changes table)."""
+        P2 = MODEL["params"]
+        dup = {}
+        for k, fx in MODEL["effects"].items():
+            for t in fx["types"]:
+                labels = [P2[p]["label"] for p in t["params"] if not P2[p].get("schemaOnly")]
+                d = sorted({x for x in labels if labels.count(x) > 1})
+                if d:
+                    dup[f"{k} {t['number']} {t['name']}"] = d
+        self.assertEqual(dup, {})
 
     def test_picker_categories(self):
         """Wave and MFX pickers: every value in exactly one category (UI only)."""
@@ -313,6 +369,44 @@ class WebCodec(unittest.TestCase):
         self.assertTrue(all(a == b for a, b in c["tmt"]))                   # key/velocity range copied
         self.assertTrue(c["switchKept"])
         self.assertEqual(c["nChanges"], 8)                                  # 9 TMT fields per tone minus the switch
+
+    def test_mfx_type_change_keeps_control_assign_inside_the_new_types_table(self):
+        """MFX CONTROL ASSIGN indexes the destination table of the current MFX
+        type (Script.xml MFXDestination tables, model.effects.mfx.types[].assign).
+        app/patch.js changeEffectType says Control Assign is reset [I]; after
+        SUPER FILTER (assign 4 = ATTACK) -> THROUGH (table: OFF only) no assign
+        may point past the new table."""
+        through = next(t for t in MODEL["effects"]["mfx"]["types"] if t["number"] == 0)
+        n = len(through["assign"]["labels"]) if through.get("assign") else 1
+        for v in self.out["assignAfterTypeChange"]:
+            self.assertLess(v, n)
+
+    def test_effect_undo_restores_type_and_members_but_keeps_levels(self):
+        """Patch.restoreEffect (the per-row undo of an effect member or type,
+        app/app.js resetOne), on guitar01.a8e (MFX 39 GUITAR AMP SIMULATOR):
+        after editing a member AND MFX Dry Send, the undo brings the member
+        back and keeps the dry send (levels/sends/output/sources are not part of
+        the effect's 'type'); it returns the whole MFX block then the type byte
+        (the Editor's pattern, captures/live/03-steppitch)."""
+        r = self.out["restoreMember"]
+        self.assertTrue(r["memberBack"], r["member"])
+        self.assertTrue(r["dryKept"])
+        self.assertTrue(r["blockMsg"] and r["blockAddr"])
+        self.assertEqual(r["typeMsg"], [True, [39]])
+        self.assertEqual(r["diff"], ["fm.pat.mfx.mfxDrySendLevel"])
+
+    def test_effect_type_change_shows_only_the_type_row_and_undo_brings_it_all_back(self):
+        """After an effect type change the Changes list (Patch.diff) shows the
+        type row but none of the union members (their bytes mean different
+        things per type); undoing the type (restoreEffect) restores the whole
+        block byte for byte, incl. MFX Control Assign that changeEffectType
+        reset (guitar01.a8e: Control Assign 1 = 4), so nothing is left to list."""
+        for case, r in self.out["restoreType"].items():
+            with self.subTest(case):
+                self.assertTrue(r["diffTypeRow"])
+                self.assertEqual(r["diffMembers"], [])
+                self.assertTrue(r["blockBack"])
+                self.assertEqual(r["diffAfterUndo"], 0)
 
     def test_wave_selection_sets_the_internal_wave_group(self):
         self.assertEqual(self.out["wave"], [2, 1, 23])

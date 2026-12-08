@@ -21,7 +21,7 @@ Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. L
 ## 2. Hard rules
 
 1. **`original-roland-files/` is immutable source material.** Never write inside it. SHA-256 hashes of all 176 files are in `research/generated/inventory.json`; re-verify after work.
-2. **MIDI I/O only in the web editor** (user go-ahead 2026-09-28). `app/sysex.js` `buildDT1` refuses every address outside the Temporary Patch (`1F 00 00 00`..end of Tone 4), and RQ1 is limited to Setup/System/Temporary/User (reads). **The single exception** (user request 2026-09-28): `buildUserPatchDT1(n, blockOffset, data)` writes one *whole* patch block of User patch n, exactly as Roland's Librarian export (tested byte-identical to `dumps/…Librarian…mid`). It's used only by the 'Store in synth slot…' dialog: a backup tick box, an optional (default on) read + .a8e download of the slot's old sound (abort if that read fails), then a final confirmation, then 9 DT1s 60 ms apart and a read-back compare. Keep both guards and their tests (`tests/test_web.py`). Python tools still only read and write files. Never add User-area/System/`0F` writes, SYNC, WRITE or Bulk Dump send without the user explicitly asking.
+2. **MIDI I/O only in the web editor** (user go-ahead 2026-09-28). `app/sysex.js` `buildDT1` refuses every address outside the Temporary Patch (`1F 00 00 00`..end of Tone 4), and RQ1 is limited to Setup/System/Temporary/User (reads). **The single exception** (user request 2026-09-28): `buildUserPatchDT1(n, blockOffset, data)` writes one *whole* patch block of User patch n, exactly as Roland's Librarian export (tested byte-identical to `dumps/…Librarian…mid`). It's used only by the 'Store in synth slot…' dialog: a backup tick box, a final confirmation, then an optional (default on) read + .a8e download of the slot's old sound (abort if that read fails, before any write), then 9 DT1s 60 ms apart and a read-back compare. Keep both guards and their tests (`tests/test_web.py`). Python tools still only read and write files. Never add User-area/System/`0F` writes, SYNC, WRITE or Bulk Dump send without the user explicitly asking.
 3. When preparing anything the user will send: **target only the Temporary Patch `1F 00 00 00`** (volatile). Never the User area `30 00 00 00`–`31 7F 26 00` (overwrites stored sounds) except through the web editor's guarded Store dialog (rule 2), never `0F …` (the undocumented command area), never the synth's Bulk Dump *receive* mode. Don't tell the user to press Editor **SYNC** unless needed: it also overwrites Setup + System (`01 …`, `02 …`) with the Editor's values.
 4. **`dumps/AX-Synth Librarian Clean export.mid` must never be played to the synth** (and `captures/backup/*.mid` only as a deliberate full restore; it rewrites all 256 slots): 2,304 DT1s that would overwrite all 256 User patches with INIT PATCH. (Recovery: factory reset, Owner's Manual p.34, which restores factory sounds but loses user edits.)
 5. **Don't hand-type parameter data.** Everything is generated from Roland sources by `research/tools/`. Keep provenance (file + line or page) on every fact.
@@ -34,7 +34,7 @@ Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. L
 - Python: **`py -3`** (3.14). `python` isn't on PATH. Every run prints a harmless `Could not find platform independent libraries <prefix>` on stderr; redirect with `2>$null`. Exit code 255 when piping into `Select-Object -First` is also harmless.
 - `.venv/` (project-local) exists **only** for `pypdf` (used by `research/tools/pdf2txt.py`); run it as `.\.venv\Scripts\python.exe`. Everything else is stdlib-only and runs with `py -3`.
 - PowerShell mangles quotes passed to native exes. Put non-trivial Python in a script file, not in `py -3 -c "..."`.
-- Tests: `py -3 -m unittest discover -s tests` (**101 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
+- Tests: `py -3 -m unittest discover -s tests` (**108 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
 - Git repo, branch `main`, remote `origin` = github.com/Ottoguy/ax-synth-tools. Commit/push only when the user asks. `.gitignore`: see §9.
 
 ## 4. Repository map
@@ -61,9 +61,10 @@ ax-synth-ai/
 │   └── package.json          {"type":"module"} so Node can import the modules in tests
 ├── .gitignore
 ├── .claude/settings.json     shared hooks for the project-local add-ons graphify / impeccable / ponytail (vendored in .claude/, provenance + patches in .claude/VENDORED.md; state in git-ignored graphify-out/, .impeccable/home/, .ponytail/)
+├── .claude/agents/            review agents (user request 2026-12-08): test-reviewer, ui-reviewer (impeccable), lean-reviewer (ponytail); see §14. impeccable-*.md = vendored add-on agents
 ├── .claude/settings.local.json   personal permission allowlist (git-ignored)
 ├── original-roland-files/    IMMUTABLE. AX-Synth Editor/Librarian v1.00 install (2009)
-│   ├── A8EE.exe              Editor ("Koa" engine, MFC). Contains MFX display names @0xF8FC0-0xF9438 (reversed) [git-ignored]
+│   ├── A8EE.exe              Editor ("Koa" engine, MFC). Contains MFX display names @0xF8FC0..0xF9440 (end exclusive) (reversed) [git-ignored]
 │   ├── A8EL.exe              Librarian; patch model hard-coded (class CPatch), no script [git-ignored]
 │   ├── Manual/               Editor + Librarian manuals, English and Japanese PDFs
 │   └── Script/
@@ -103,8 +104,8 @@ ax-synth-ai/
 │   ├── sysex.py              DT1/RQ1 build/parse, checksum, whole-patch encoder, .syx/SMF readers (no MIDI I/O)
 │   ├── factory.py            factory Tone list access
 │   └── knowledge.py          knowledge-base lookup (describe(path), effect(kind, n), concept(id), param(id))
-├── tests/test_schema.py      73 evidence tests (§10)
-├── tests/test_web.py         28 web-editor tests (model current/complete, simple-mode rules, picker categories; JS codec via Node = Python = Roland bytes; guard)
+├── tests/test_schema.py      74 evidence tests (§10)
+├── tests/test_web.py         34 web-editor tests (model current/complete, simple-mode rules, picker categories, effect labels; effect undo/diff; JS codec via Node = Python = Roland bytes; guard)
 ├── tests/web_vectors.mjs     Node runner for test_web.py
 └── research/
     ├── README.md             index: question -> file
@@ -350,6 +351,20 @@ Patch blocks (offset → bytes): Common `00 00 00`→79 · MFX `00 02 00`→145 
 - Wants tools over manual retyping; provenance on every fact.
 - Prefers being shown proposals before commits (e.g. `.gitignore`); commits and pushes to `main` when asked.
 - Documents for the user: `NEXT-STEPS.md` (their checklist) and `research/REPORT.md` (findings). Keep both consistent after every new discovery, together with the relevant `research/*-analysis.md`.
+
+## 14. Review agents (`.claude/agents/`, user request 2026-12-08)
+
+The user asked for these reviewers; use them, in parallel where they apply, after finishing a code change and before reporting it done or committing:
+
+| Agent | Run after | Does |
+|---|---|---|
+| `test-reviewer` | any code change (always for new functionality) | runs all tests (+ the `?selftest` for app changes), adds tests for new/changed behaviour, hunts bugs and inaccuracies (logic, safety, facts vs Roland sources, stale docs); never changes product code. **Runs on Opus** (user 2026-12-08) |
+| `ui-reviewer` | changes to `app/index.html`, `app/style.css` or UI code in `app/app.js` | impeccable-based UI review against the user's UI decisions; report only |
+| `lean-reviewer` | code changes worth more than a few lines | ponytail-based readability/over-engineering review; keeps guards, provenance and tests; report only |
+
+- **Models:** `test-reviewer` runs on Opus (`model: opus` = Opus 5.5). `ui-reviewer` and `lean-reviewer` run on Sonnet; a Sonnet reviewer that meets a difficult case ends its reply with `ESCALATE: opus — <reason>`. Then rerun the same agent with the Agent tool's `model: "opus"` (Opus 5.5), add "You are already escalated to Opus." to the prompt, and pass on what the Sonnet run found. Subagents can't switch their own model mid-run, so this rerun is the mechanism.
+- Give each reviewer the scope (files or "the uncommitted diff") and what the change was meant to do.
+- Their findings are proposals: apply cosmetic/lean fixes yourself. Functional UI changes still need the user's approval (§13 / user 2026-09-28). Tell the user what the reviewers found and what you applied.
 
 ## graphify
 

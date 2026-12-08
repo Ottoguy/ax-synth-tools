@@ -275,6 +275,11 @@ class Schema:
                     prm.enum = items[: len(prm.enum_values)]
                 elif len(items) == hi - lo + 1:
                     prm.enum = items
+                elif lo >= 32768 and len(items) > hi - lo + 1:
+                    # effect values (stored around 32768): the table is indexed from the
+                    # range start and may be longer (e.g. freq200-BypassTable: 18 items,
+                    # 17 values 200..8000 Hz = Editor manual)
+                    prm.enum = items[: hi - lo + 1]
                 elif len(items) > hi:
                     prm.enum = items[lo: hi + 1]
                 if prm.enum is not None:

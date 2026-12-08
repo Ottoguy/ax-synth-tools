@@ -44,6 +44,8 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     port = int(args[0]) if args else 8765
     try:
+        # Windows lets a second server bind the same port unless address reuse is off
+        http.server.ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
         server = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=str(WEB)))
     except OSError:
         print(f"Port {port} is busy: the editor is probably already running. Opening it.")

@@ -150,6 +150,52 @@ if (cases.backup) {
   ];
 }
 
+// MFX type change with a Control Assign set: SUPER FILTER (5) assign 4 = ATTACK, then THROUGH (0)
+{
+  const p = Patch.initial(model);
+  p.changeEffectType("mfx", 5);
+  for (let k = 1; k <= 4; k++) p.set(`fm.pat.mfx.mfxControlAssign${k}`, 4);
+  p.changeEffectType("mfx", 0);
+  out.assignAfterTypeChange = [1, 2, 3, 4].map((k) => p.get(`fm.pat.mfx.mfxControlAssign${k}`));
+}
+
+// undo of one effect (restoreEffect) and the Changes list (diff) after an effect type change,
+// on guitar01.a8e (MFX 39 GUITAR AMP SIMULATOR, Control Assign 1 = 4, chorus 2, reverb 4)
+{
+  const original = Patch.fromA8e(model, bytes("patches/guitar01.a8e"));
+  const member = model.effects.mfx.types.find((t) => t.number === 39).params.find((x) => !model.params[x].hidden && !model.params[x].schemaOnly);
+  const pr = model.params[member];
+  // member + dry send edited, then the member's undo
+  const p = original.clone();
+  const memberBefore = p.get(member);
+  p.set(member, p.get(member) === pr.range[0] ? pr.range[1] : pr.range[0]);
+  p.set("fm.pat.mfx.mfxDrySendLevel", original.get("fm.pat.mfx.mfxDrySendLevel") === 0 ? 127 : 0);
+  const dryEdited = p.get("fm.pat.mfx.mfxDrySendLevel");
+  const msgs = p.restoreEffect("mfx", original);
+  out.restoreMember = {
+    member, memberBack: p.get(member) === memberBefore, dryKept: p.get("fm.pat.mfx.mfxDrySendLevel") === dryEdited,
+    blockMsg: sx.hex(msgs[0].data) === sx.hex(p.blocks.mfx), blockAddr: msgs[0].address === p.blockAddress("mfx"),
+    typeMsg: [msgs[1].address === p.address(model.params["fm.pat.mfx.mfxType"]), Array.from(msgs[1].data)],
+    diff: p.diff(original).map((d) => d.path),
+  };
+  // type change (resets Control Assign) + undo: the whole block comes back
+  const results = {};
+  for (const [kind, to] of [["mfx", 0], ["mfx", 5], ["chorus", 1], ["reverb", 1]]) {
+    const q = original.clone();
+    q.changeEffectType(kind, to);
+    const diffPaths = q.diff(original).map((d) => d.path);
+    const block = model.params[model.effects[kind].discriminator].block;
+    q.restoreEffect(kind, original);
+    results[`${kind}->${to}`] = {
+      diffTypeRow: diffPaths.includes(model.effects[kind].discriminator),
+      diffMembers: diffPaths.filter((x) => model.params[x].union),
+      blockBack: sx.hex(q.blocks[block]) === sx.hex(original.blocks[block]),
+      diffAfterUndo: q.diff(original).length,
+    };
+  }
+  out.restoreType = results;
+}
+
 // copy a tone: whole tone block + its TMT key/velocity range, not its ON/OFF switch
 {
   const p = Patch.fromA8e(model, bytes("patches/guitar01.a8e"));

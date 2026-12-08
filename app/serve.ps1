@@ -34,6 +34,7 @@ Open-Editor
 
 while ($true) {
   $client = $listener.AcceptTcpClient()
+  $client.ReceiveTimeout = 2000   # an idle connection (browser preconnect) must not block the server
   try {
     $stream = $client.GetStream()
     $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::ASCII, $false, 8192, $true)

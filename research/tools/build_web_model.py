@@ -201,8 +201,15 @@ def split_effect_label(label: str, n: int, i: int) -> str:
     lends its leading words ('Delay Left / Right' -> 'Delay Right',
     'Pre Amp Bass / Middle' -> 'Pre Amp Middle', 'Tweeter Slow Speed / Fast
     Speed / Level' -> 'Tweeter Level')."""
+    if n < 2:
+        return label
+    # a numbered series: 'Step 01–16' -> 'Step 05', 'Delay 1–4 Time' -> 'Delay 2 Time',
+    # 'Band1 (250 Hz) … Band8 (8000 Hz)' -> 'Band3' (in-between frequencies aren't printed)
+    m = re.fullmatch(r"(.*?)(\d+)–(\d+)(.*)", label) or re.fullmatch(r"(\D+?)(\d+) \([^)]*\) [–…] \1(\d+) \([^)]*\)()", label)
+    if m and int(m.group(3)) - int(m.group(2)) + 1 == n:
+        return f"{m.group(1)}{int(m.group(2)) + i:0{len(m.group(2))}d}{m.group(4)}"
     parts = [x.strip().split() for x in label.split(" / ")]
-    if n < 2 or len(parts) != n:
+    if len(parts) != n:
         return label
     last = parts[-1]
     if n > 2 and len(last) > 1 and all(len(x) < len(last) and last[-1] not in x for x in parts[1:-1]) and last[-1] not in parts[0]:
@@ -228,30 +235,24 @@ def value_list(text: str) -> list:
     return items
 
 
-def raw_values_display(e: dict, values: str, binding, tables: dict) -> None:
+def raw_values_display(e: dict, values: str) -> None:
     """Effect values stored around 32768 with neither labels nor a display
     offset would show raw numbers (32768, 32769, ...). Give them what Roland's
-    Editor shows, without changing the stored values (user request 2026-12-08):
-      1. the Script.xml string table bound to the control, indexed from the
-         range start (MFX pans: panTable, raw 32768 = L64, 32832 = 0) [F];
-      2. the Editor manual's value list when its length equals the range
+    Editor shows, without changing the stored values (user request 2026-12-08).
+    Script.xml string tables (e.g. the MFX pans' panTable) are already applied
+    by axsynth.schema; this adds:
+      1. the Editor manual's value list when its length equals the range
          size ('200, 400 Hz', 'OFF, ON', 'LPF, BPF') [D];
-      3. otherwise (the tempo-sync members, which no manual documents) plain
-         0..n-1, i.e. a display offset of -range start.
-    Records the raw-number maximum as _rawShownMax for the simple-mode rule."""
+      2. otherwise (the tempo-sync members, which no manual documents) plain
+         0..n-1, i.e. a display offset of -range start."""
     if e["enum"] or e["control"] != "slider" or not e["range"] or e["displayOffset"] is not None:
         return
     lo, hi = e["range"]
     if hi <= SIMPLE_MAX_SHOWN:
         return
-    e["_rawShownMax"] = shown_max(e)
     n = hi - lo + 1
-    refs = (binding or {}).get("stringTableRefs") or []
-    items = [x for x in tables[refs[0]]["items"] if x != ""] if len(refs) == 1 and refs[0] in tables else []
     listed = value_list(values)
-    if len(items) >= n:
-        e["enum"], e["control"], e["enumSource"] = items[:n], "select", f"script:{refs[0]}"
-    elif len(listed) == n:
+    if len(listed) == n:
         e["enum"], e["control"], e["enumSource"] = listed, "select", "knowledge"
     else:
         e["displayOffset"] = -lo
@@ -440,7 +441,16 @@ def build() -> dict:
                     params[path]["help"] = hlp or ("Tempo-sync variant; not in the AX-Synth manual "
                                                    "(leave at its default)." if lab is None else params[path]["help"])
                     params[path]["schemaOnly"] = lab is None
-                    raw_values_display(params[path], vals, ui.get(path), sj["stringTables"])
+                    e = params[path]
+                    # expert-only: not in the manual, or showed raw 32768.. numbers before
+                    # 2026-12-08 (no offset; labels then came only from same-length tables)
+                    refs = (ui.get(path) or {}).get("stringTableRefs") or []
+                    longer = len(refs) == 1 and refs[0] in sj["stringTables"] and len(
+                        [x for x in sj["stringTables"][refs[0]]["items"] if x]) > len(e["enum"] or [])
+                    raw = e["displayOffset"] is None and e["range"] and e["range"][1] > SIMPLE_MAX_SHOWN
+                    if lab is None or (raw and (not e["enum"] or longer)):
+                        e["simple"] = False
+                    raw_values_display(e, vals)
                     plist.append(path)
             t = {"number": n, "name": (names[n] if names else (entry["name"] if entry else ("OFF" if n == 0 else str(n)))),
                  "category": entry.get("category") if entry else None, "description": entry.get("description") if entry else None,
@@ -452,14 +462,6 @@ def build() -> dict:
         params[disc]["enum"] = [t["name"] for t in types]
         params[disc]["control"] = "effectType"
     effects["mfx"]["categories"] = mfx_categories(effects["mfx"]["types"])
-
-    # --- expert-only effect members (see SIMPLE_MAX_SHOWN) -----------------------------
-    # (judged on the raw numbers they used to show, so the user's expert-only
-    # selection stays the same now that they have readable values)
-    for path, e in params.items():
-        raw_shown = e.pop("_rawShownMax", 0)
-        if e["union"] and e["union"][1] > 0 and (e.get("schemaOnly") or raw_shown > SIMPLE_MAX_SHOWN):
-            e["simple"] = False
 
     # --- read-only System/Setup ------------------------------------------------------
     ro_params = []

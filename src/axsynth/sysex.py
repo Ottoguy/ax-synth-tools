@@ -12,6 +12,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .schema import addr_to_int, int_to_addr
+
+_a = addr_to_int  # short form for the address constants below
+
 ROLAND = 0x41
 MODEL_ID = bytes([0x00, 0x00, 0x3C])   # doc p.4; also <modelID> in Script.xml midiOut
 DEFAULT_DEVICE = 0x10
@@ -24,7 +28,6 @@ def checksum(body: bytes) -> int:
 
 def _addr(address: int | bytes) -> bytes:
     if isinstance(address, int):
-        from .schema import int_to_addr
         return int_to_addr(address)
     if len(address) != 4 or any(b > 0x7F for b in address):
         raise ValueError("address must be 4 7-bit bytes")
@@ -47,8 +50,8 @@ def identity_request(device: int = DEFAULT_DEVICE) -> bytes:
 
 
 # Identity Reply as printed in the MIDI Implementation v1.00 (Jan 2010, p.6).
-# The user's unit runs firmware 2.01 (captures/setup.md), so its software
-# revision bytes may differ from the documented 00 01 00 00 [I].
+# The user's firmware-2.01 unit (captures/setup.md) sends exactly this
+# (captures/mitm/, research/mitm-capture-analysis.md).
 IDENTITY_REPLY_DOC = bytes.fromhex("F07E100602413C02000000010000F7")
 
 
@@ -76,7 +79,6 @@ def parse_identity_reply(msg: bytes) -> IdentityReply:
 
 
 def build_rq1(address: int | bytes, size: int, device: int = DEFAULT_DEVICE) -> bytes:
-    from .schema import int_to_addr
     body = _addr(address) + int_to_addr(size)
     return bytes([0xF0, ROLAND, device, *MODEL_ID, RQ1]) + body + bytes([checksum(body), 0xF7])
 
@@ -84,11 +86,6 @@ def build_rq1(address: int | bytes, size: int, device: int = DEFAULT_DEVICE) -> 
 # Whole-patch transfer, as produced by Roland's own "Export SMF" (dumps/):
 # one DT1 per Patch child block, in this order, each carrying the full
 # struct image. Editor -> Temporary Patch, Librarian -> User Patch n.
-def _a(s: str) -> int:
-    v = 0
-    for t in s.split():
-        v = v * 128 + int(t, 16)
-    return v
 
 
 TEMPORARY_PATCH = _a("1F 00 00 00")
@@ -121,7 +118,6 @@ def patch_blocks(messages: list[bytes]) -> dict[int | str, dict[str, bytes]]:
     synth's RQ1 replies (one DT1 per block, captures/mitm/). DT1s that are not
     a whole patch block (e.g. single-value edits) are skipped."""
     offsets = {off: name for name, off in PATCH_BLOCKS}
-    from .schema import addr_to_int
     out: dict[int | str, dict[str, bytes]] = {}
     for m in messages:
         try:
@@ -164,7 +160,7 @@ class RolandMessage:
 
 def parse(msg: bytes) -> RolandMessage:
     """Parse one F0..F7 Roland message with a 3-byte model ID."""
-    if msg[0] != 0xF0 or msg[-1] != 0xF7 or msg[1] != ROLAND:
+    if len(msg) < 13 or msg[0] != 0xF0 or msg[-1] != 0xF7 or msg[1] != ROLAND:
         raise ValueError("not a Roland SysEx message")
     device, model, cmd = msg[2], bytes(msg[3:6]), msg[6]
     body = bytes(msg[7:-2])

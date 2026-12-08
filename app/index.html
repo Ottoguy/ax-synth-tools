@@ -78,7 +78,7 @@
     <label class="check big"><input id="store-backup" type="checkbox">
       I have a backup of all my sounds, or I don't mind losing the sound in this slot.</label>
     <p class="help">Afterwards the editor reads the slot back to check it. Whether it survives switching the synth off hasn't been tested
-      on this synth yet: switch it off and on, then use <b>Load stored sound</b> on that slot to confirm.</p>
+      on this synth yet: switch it off and on, then choose that slot under <b>Start from</b> and click <b>Load</b> to confirm.</p>
     <p id="store-result" class="verify"></p>
     <div class="buttons">
       <button id="store-cancel">Close</button>
@@ -102,7 +102,7 @@
       <h3>2. Pick a sound to start from</h3>
       <ul>
         <li><b>Read from synth</b>: loads the sound currently playing on the keytar.</li>
-        <li><b>Load stored sound</b>: choose any of the 256 sounds in the list and click <b>Load</b>. This only reads, so your stored sounds stay as they are.</li>
+        <li><b>Load</b> (under <b>Start from</b>): choose any of the 256 sounds in the list and click <b>Load</b>. This only reads, so your stored sounds stay as they are.</li>
         <li><b>Open .a8e</b>: a sound file saved from this page. <b>New (INIT)</b>: a plain starting sound.</li>
       </ul>
 
@@ -115,9 +115,9 @@
             To change several tones at once, tick their column headers (<b>Edit together</b>): a change in a ticked column goes to all ticked columns.</li>
         <li><b>Controllers</b>: what the modulation bar, D-Beam, ribbon and aftertouch knob do in this sound (targets and amounts). Tick <b>show expert targets</b> to list every possible target, not only the everyday ones.</li>
         <li><b>Effects</b>: one multi-effect (MFX), a chorus/delay and a reverb. The diagram at the top shows how the sound flows through them;
-            green arrows carry sound, grey dashed arrows are silent. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
+            green arrows carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
         <li>Hover over a setting's name to see what it does. Green-edged settings are levels and sends (how loud something is, or how much goes to the chorus/reverb).</li>
-        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings on a beige background. Expert adds every other setting in the dark style.</li>
+        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings on a beige background. Expert adds every other setting, in green.</li>
       </ul>
 
       <h3>4. Undo, and make sure the synth has it</h3>
@@ -140,7 +140,7 @@
         <li>"AX-Synth not found": another program still uses the synth, or it's off or unplugged. Close the other program and click Connect again.</li>
         <li>Edge never asked about MIDI: click the lock icon in the address bar → Site permissions → MIDI devices → Allow, then reload.</li>
         <li>Can't hear an effect? The diagram and the ⚠ lines on the <b>Effects</b> tab show why.</li>
-        <li>Anything else: open the <b>MIDI log</b> tab, click <b>Copy log</b>, and send it along with a description.</li>
+        <li>Anything else: switch to <b>Expert</b>, open the <b>MIDI log</b> tab, click <b>Copy log</b>, and send it along with a description.</li>
       </ul>
     </section>
   </template>

@@ -19,6 +19,7 @@ export class Synth {
 
   async connect(identityReply) {
     if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Microsoft Edge or Chrome.");
+    if (this.access) this.access.onstatechange = null; // a reconnect: only the new access reports unplugging
     this.access = await navigator.requestMIDIAccess({ sysex: true });
     const ins = [...this.access.inputs.values()];
     const outs = [...this.access.outputs.values()];
@@ -31,6 +32,13 @@ export class Synth {
     await this.input.open();
     await this.output.open();
     this.input.onmidimessage = (e) => this.receive(e.data);
+    // unplugged / switched off: forget the ports so nothing waits on them
+    this.access.onstatechange = (e) => {
+      if (e.port.state !== "disconnected" || (e.port !== this.input && e.port !== this.output)) return;
+      this.input = this.output = null;
+      this.queue.splice(0).forEach((q) => q.reject(new Error("the synth was disconnected")));
+      this.ondisconnect?.();
+    };
     const reply = await this.exchange(identityRequest(), (m) => m[1] === 0x7e && m[3] === 0x06 && m[4] === 0x02, 1000);
     const expected = hex(identityReply);
     if (hex(reply) !== expected) this.log(`note: Identity Reply ${hex(reply)} differs from the documented ${expected}`);

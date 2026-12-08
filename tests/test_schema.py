@@ -169,6 +169,17 @@ class SysEx(unittest.TestCase):
         with self.assertRaises(ValueError):
             sysex.parse_identity_reply(sysex.identity_request())
 
+    def test_parse_rejects_short_and_foreign_messages(self):
+        """A Roland DT1/RQ1 is at least F0 41 dev 00 00 3C cmd addr×4 ... sum F7
+        (doc p.4/p.16); shorter or non-Roland messages raise ValueError instead
+        of an IndexError or a bogus parse (e.g. the 6-byte Identity Request)."""
+        for msg in (bytes([0xF0, 0xF7]), bytes([0xF0, 0x41, 0x10, 0xF7]), sysex.identity_request(),
+                    bytes([0xF0, 0x41, 0x10, 0x00, 0x00, 0x3C, 0x12, 0x00, 0xF7]),   # 9 bytes
+                    bytes.fromhex("F07E100602413C02000000010000F7")):              # Identity Reply, not 0x41
+            with self.assertRaises(ValueError, msg=msg.hex(" ")):
+                sysex.parse(msg)
+        self.assertTrue(sysex.parse(sysex.build_rq1(bytes([0x1F, 0, 0, 0]), 1)).checksum_ok)
+
 
 class RolandSmfExports(unittest.TestCase):
     """dumps/: 'Export SMF' from the Editor and Librarian (INIT data, no synth
@@ -380,8 +391,6 @@ class KnowledgeBase(unittest.TestCase):
         self.assertIn(54, knowledge.principle("dynamics.flute_pressure_is_brightness")["ss"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class LiveEditorCaptures(unittest.TestCase):
@@ -717,3 +726,7 @@ class SynthBulkDump(unittest.TestCase):
         self.assertEqual((sc["masterTune"], sc["masterKeyShift"], sc["masterLevel"], sc["scaleTuneSwitch"]),
                          (1024, 64, 127, 1))
         self.assertEqual(sc["scaleTunes"], [64] * 12)
+
+
+if __name__ == "__main__":
+    unittest.main()

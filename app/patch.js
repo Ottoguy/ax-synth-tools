@@ -70,16 +70,16 @@ export class Patch {
 
   // Effect type change, as the Roland Editor does it (captures/live/03-steppitch):
   // the whole block with the new type's members at their Script.xml defaults,
-  // then the type byte again. Kept from the current patch: send levels, output
-  // and control sources; reset: generic slots and Control Assign [inference].
+  // then the type byte again. Kept from the current patch: send levels, output,
+  // control sources and the bytes no new-type member covers (only the
+  // INIT-start case was captured, so whether the Editor clears those is [I]);
+  // reset: Control Assign.
   changeEffectType(kind, number) {
     const eff = this.model.effects[kind];
     const disc = this.param(eff.discriminator);
     const block = disc.block;
-    for (const [path, p] of Object.entries(this.model.params)) {
-      if (p.block !== block || !p.union || p.union[0] !== kind) continue;
-      if (p.union[1] === 0) this.set(path, p.default, false);
-    }
+    // Control Assign indexes the old type's destination table: back to OFF
+    if (kind === "mfx") for (let k = 1; k <= 4; k++) this.set(`fm.pat.mfx.mfxControlAssign${k}`, 0, false);
     for (const [path, p] of Object.entries(this.model.params)) {
       if (p.block !== block || !p.union || p.union[0] !== kind) continue;
       if (p.union[1] === number) this.set(path, p.default, false);
@@ -88,6 +88,25 @@ export class Patch {
     return [
       { address: this.blockAddress(block), data: Array.from(this.blocks[block]) },
       { address: this.address(disc), data: encodeValue(disc, number) },
+    ];
+  }
+
+  // Undo for one effect: its type, its type-specific values (the generic slots
+  // they live in) and, for the MFX, the Control Assigns come back from `original`;
+  // levels, sends, output and control sources stay as they are. Returns the
+  // block + type messages, like changeEffectType.
+  restoreEffect(kind, original) {
+    const eff = this.model.effects[kind];
+    const disc = this.param(eff.discriminator);
+    for (const [path, p] of Object.entries(this.model.params)) {
+      if (p.block !== disc.block) continue;
+      if (path === eff.discriminator || p.hidden || p.union || /mfxControlAssign\d$/.test(path)) {
+        this.blocks[p.block].set(original.blocks[p.block].subarray(p.offset, p.offset + p.size), p.offset);
+      }
+    }
+    return [
+      { address: this.blockAddress(disc.block), data: Array.from(this.blocks[disc.block]) },
+      { address: this.address(disc), data: encodeValue(disc, this.effectType(kind)) },
     ];
   }
 
@@ -142,15 +161,20 @@ export class Patch {
   }
 
   // Visible parameters that differ from `original`. Effect members count only
-  // for the effect type active in either patch.
+  // when both patches have the same type of that effect (after a type change
+  // the type row says it all; the members' bytes mean different things).
   diff(original) {
     const out = [];
+    const same = {};
+    for (const b of this.model.blocks) same[b.name] = this.blocks[b.name].every((x, i) => x === original.blocks[b.name][i]);
     for (const [path, p] of Object.entries(this.model.params)) {
-      if (p.hidden) continue;
+      if (p.hidden || same[p.block]) continue;
       if (p.union && p.union[1] > 0) {
         const kind = p.union[0];
-        if (this.effectType(kind) !== p.union[1] && original.effectType(kind) !== p.union[1]) continue;
+        if (this.effectType(kind) !== p.union[1] || original.effectType(kind) !== p.union[1]) continue;
       }
+      // Control Assign belongs to the MFX type (its destination table): covered by the type row
+      if (/mfxControlAssign\d$/.test(path) && this.effectType("mfx") !== original.effectType("mfx")) continue;
       const from = original.get(path);
       const to = this.get(path);
       if (from !== to) out.push({ path, label: p.label, from, to });
