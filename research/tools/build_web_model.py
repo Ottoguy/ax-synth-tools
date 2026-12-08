@@ -55,8 +55,10 @@ EXPERT_IDS = {"mfx.output_assign"}   # user: expert-only even though its group i
 LEVEL_IDS = {"common.level", "tone.level", "mfx.output_level", "mfx.chorus_send", "mfx.reverb_send",
              "chorus.level", "reverb.level"}
 # Expert-only effect members (user, 2026-09-29): those the manual doesn't list
-# (schemaOnly tempo-sync variants) and those whose on-screen value would be a
-# raw number above this (effect values without a display offset show 32768…).
+# (schemaOnly tempo-sync variants) and those that showed raw numbers above this
+# (effect values without labels or display offset showed 32768…). Since
+# 2026-12-08 those show readable values (raw_values_display), but the selection
+# is still judged on the old raw numbers, so it stays the user's.
 SIMPLE_MAX_SHOWN = 32000
 
 # Wave categories for the two-step wave picker (UI only; the wave number is
@@ -183,6 +185,76 @@ def shown_max(e: dict) -> int:
         return 0
     off = e["displayOffset"] or 0
     return max(abs(e["range"][0] + off), abs(e["range"][1] + off))
+
+
+def split_part(text: str, n: int, i: int) -> str:
+    """Editor-manual value text that covers several values ('200, 400 Hz /
+    -15-+15 dB'): the part for value i if it splits into exactly n parts."""
+    parts = [x.strip() for x in text.split(" / ")]
+    return parts[i] if n > 1 and len(parts) == n else text
+
+
+def split_effect_label(label: str, n: int, i: int) -> str:
+    """Editor-manual rows that name several values: the name of value i.
+    Shortened parts borrow the shared words: a longer last part lends its last
+    word ('Left / Right / Center Level' -> 'Right Level'), and the first part
+    lends its leading words ('Delay Left / Right' -> 'Delay Right',
+    'Pre Amp Bass / Middle' -> 'Pre Amp Middle', 'Tweeter Slow Speed / Fast
+    Speed / Level' -> 'Tweeter Level')."""
+    parts = [x.strip().split() for x in label.split(" / ")]
+    if n < 2 or len(parts) != n:
+        return label
+    last = parts[-1]
+    if n > 2 and len(last) > 1 and all(len(x) < len(last) and last[-1] not in x for x in parts[1:-1]) and last[-1] not in parts[0]:
+        parts = [x + [last[-1]] for x in parts[:-1]] + [last]
+    head = None
+    for x in parts[1:]:
+        if len(x) < len(parts[0]):
+            head = head or parts[0][:len(parts[0]) - len(x)]
+            if x[:len(head)] != head:
+                x[:0] = head
+    return " ".join(parts[i])
+
+
+def value_list(text: str) -> list:
+    """'200, 400 Hz' -> ['200 Hz', '400 Hz'] (a trailing unit applies to every
+    bare number); 'OFF, ON' -> ['OFF', 'ON']. [] if the text isn't a list."""
+    items = [x.strip() for x in text.split(",")]
+    if len(items) < 2 or not all(items) or any(re.search(r"[–~]|\d-[+\-]?\d", x) for x in items):
+        return []
+    unit = re.fullmatch(r"(-?[\d.]+) (\S+)", items[-1])
+    if unit and all(re.fullmatch(r"-?[\d.]+", x) for x in items[:-1]):
+        items = [f"{x} {unit.group(2)}" for x in items[:-1]] + [items[-1]]
+    return items
+
+
+def raw_values_display(e: dict, values: str, binding, tables: dict) -> None:
+    """Effect values stored around 32768 with neither labels nor a display
+    offset would show raw numbers (32768, 32769, ...). Give them what Roland's
+    Editor shows, without changing the stored values (user request 2026-12-08):
+      1. the Script.xml string table bound to the control, indexed from the
+         range start (MFX pans: panTable, raw 32768 = L64, 32832 = 0) [F];
+      2. the Editor manual's value list when its length equals the range
+         size ('200, 400 Hz', 'OFF, ON', 'LPF, BPF') [D];
+      3. otherwise (the tempo-sync members, which no manual documents) plain
+         0..n-1, i.e. a display offset of -range start.
+    Records the raw-number maximum as _rawShownMax for the simple-mode rule."""
+    if e["enum"] or e["control"] != "slider" or not e["range"] or e["displayOffset"] is not None:
+        return
+    lo, hi = e["range"]
+    if hi <= SIMPLE_MAX_SHOWN:
+        return
+    e["_rawShownMax"] = shown_max(e)
+    n = hi - lo + 1
+    refs = (binding or {}).get("stringTableRefs") or []
+    items = [x for x in tables[refs[0]]["items"] if x != ""] if len(refs) == 1 and refs[0] in tables else []
+    listed = value_list(values)
+    if len(items) >= n:
+        e["enum"], e["control"], e["enumSource"] = items[:n], "select", f"script:{refs[0]}"
+    elif len(listed) == n:
+        e["enum"], e["control"], e["enumSource"] = listed, "select", "knowledge"
+    else:
+        e["displayOffset"] = -lo
 
 
 def mfx_categories(types: list) -> list:
@@ -352,20 +424,23 @@ def build() -> dict:
             label = {}
             if entry:
                 for ep in entry["params"]:
-                    for m in ep["model"]:
-                        label[m["path"]] = (ep["label"], readable_help((ep.get("meaning") or "") +
-                                            (f" Values: {ep['values']}." if ep.get("values") else ""), concepts))
+                    for i, m in enumerate(ep["model"]):
+                        label[m["path"]] = (split_effect_label(ep["label"], len(ep["model"]), i),
+                                            readable_help((ep.get("meaning") or "") +
+                                                          (f" Values: {ep['values']}." if ep.get("values") else ""), concepts),
+                                            split_part(ep.get("values") or "", len(ep["model"]), i))
             plist = []
             if n > 0:
                 for m in g["members"]:
                     path = "fm.pat." + m["path"]
                     if path not in params:
                         continue
-                    lab, hlp = label.get(path, (None, None))
+                    lab, hlp, vals = label.get(path, (None, None, ""))
                     params[path]["label"] = lab or m["name"].split("-", 1)[-1]
                     params[path]["help"] = hlp or ("Tempo-sync variant; not in the AX-Synth manual "
                                                    "(leave at its default)." if lab is None else params[path]["help"])
                     params[path]["schemaOnly"] = lab is None
+                    raw_values_display(params[path], vals, ui.get(path), sj["stringTables"])
                     plist.append(path)
             t = {"number": n, "name": (names[n] if names else (entry["name"] if entry else ("OFF" if n == 0 else str(n)))),
                  "category": entry.get("category") if entry else None, "description": entry.get("description") if entry else None,
@@ -379,8 +454,11 @@ def build() -> dict:
     effects["mfx"]["categories"] = mfx_categories(effects["mfx"]["types"])
 
     # --- expert-only effect members (see SIMPLE_MAX_SHOWN) -----------------------------
+    # (judged on the raw numbers they used to show, so the user's expert-only
+    # selection stays the same now that they have readable values)
     for path, e in params.items():
-        if e["union"] and e["union"][1] > 0 and (e.get("schemaOnly") or shown_max(e) > SIMPLE_MAX_SHOWN):
+        raw_shown = e.pop("_rawShownMax", 0)
+        if e["union"] and e["union"][1] > 0 and (e.get("schemaOnly") or raw_shown > SIMPLE_MAX_SHOWN):
             e["simple"] = False
 
     # --- read-only System/Setup ------------------------------------------------------

@@ -73,6 +73,28 @@ class WebModel(unittest.TestCase):
             for t in fx["types"]:
                 self.assertTrue(not t["params"] or any(P2[p]["simple"] for p in t["params"]), (k, t["number"]))
 
+    def test_no_effect_value_shows_raw_32768_numbers(self):
+        """User 2026-12-08: values stored around 32768 show what they mean;
+        the stored range (what goes to the synth) is unchanged."""
+        import build_web_model
+        P2 = MODEL["params"]
+        self.assertFalse([p for p, e in P2.items() if not e["hidden"] and build_web_model.shown_max(e) > 32000])
+        for p, e in P2.items():
+            if e.get("enumSource", "").startswith("script:") or (e.get("enumSource") == "knowledge" and e["union"]):
+                self.assertEqual(len(e["enum"]), e["range"][1] - e["range"][0] + 1, p)
+        self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-pan"]["enumSource"], "script:panTable")   # Script.xml l.21478 etc.
+        self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-pan"]["range"], [32768, 32895])
+        self.assertEqual(P2["fm.pat.mfx.equalizer-loFreq"]["enum"], ["200 Hz", "400 Hz"])          # Editor manual
+        self.assertEqual(P2["fm.pat.mfx.reverb-type"]["enum"], ["ROOM1", "ROOM2", "STAGE1", "STAGE2", "HALL1", "HALL2"])
+        self.assertEqual(P2["fm.pat.mfx.sympatheticResonance-hiFreq"]["enum"], ["2000 Hz", "4000 Hz", "8000 Hz"])
+        self.assertEqual(P2["fm.pat.mfx.superFilter-rateNote"]["displayOffset"], -32768)          # undocumented: 0..21
+        # one manual row naming several values -> one name each
+        self.assertEqual(P2["fm.pat.mfx.delay-phsR"]["label"], "Phase Right")
+        self.assertEqual(P2["fm.pat.mfx.3tapPanDelay-levelL"]["label"], "Left Level")
+        self.assertEqual(P2["fm.pat.mfx.tapeEcho-panM"]["label"], "Head M Pan")
+        self.assertEqual(P2["fm.pat.mfx.rotary-twLevel"]["label"], "Tweeter Level")
+        self.assertEqual(P2["fm.pat.mfx.guitarAmpSimulator-ampMiddle"]["label"], "Pre Amp Middle")
+
     def test_picker_categories(self):
         """Wave and MFX pickers: every value in exactly one category (UI only)."""
         waves = [w for c in MODEL["waveCategories"] for w in c["waves"]]
@@ -135,7 +157,11 @@ class WebCodec(unittest.TestCase):
                       ["1F 00 20 49", 1], ["1E 7F 7F 7F", 2]],
             "display": [["fm.pat.tone[0].tvfCutoffFrequency", 127], ["fm.pat.tone[0].waveNumberL", 61],
                         ["fm.pat.mfx.equalizer-loGain", 32783], ["fm.pat.mfx.mfxType", 63],
-                        ["fm.pat.common.pitchBendRangeDown", 24], ["fm.pat.tone[0].tvfFilterType", 1]],
+                        ["fm.pat.common.pitchBendRangeDown", 24], ["fm.pat.tone[0].tvfFilterType", 1],
+                        # effect values stored around 32768 (raw stays, display is readable)
+                        ["fm.pat.mfx.guitarAmpSimulator-pan", 32768], ["fm.pat.mfx.guitarAmpSimulator-pan", 32832],
+                        ["fm.pat.mfx.guitarAmpSimulator-pan", 32895], ["fm.pat.mfx.equalizer-loFreq", 32769],
+                        ["fm.pat.mfx.phaser-mode", 32770], ["fm.pat.mfx.superFilter-rateNote", 32780]],
         }
         cls.cases["guard"] = [[list(bytes.fromhex(a)), n] for a, n in cls.cases["guard"]]
         tmp = []
@@ -224,6 +250,8 @@ class WebCodec(unittest.TestCase):
 
     def test_display(self):
         self.assertEqual(self.out["display"][:4], ["127", "61: Overdrive Gt", "0 dB", "STEP PITCH SHIFTER"])
+        # factory GUITAR AMP SIMULATOR patches store pan 32832 = centre (captures/backup)
+        self.assertEqual(self.out["display"][6:], ["L64", "0", "63R", "400 Hz", "12-STAGE", "12"])
 
 
     def test_diff_lists_exactly_the_changes(self):
