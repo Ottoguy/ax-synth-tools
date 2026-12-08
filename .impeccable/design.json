@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T14:51:28+00:00",
+  "title": "Design System: AX-Synth Web Editor",
+  "extensions": {
+    "colorMeta": {
+      "foundry-orange": {
+        "role": "primary",
+        "displayName": "Foundry Orange",
+        "canonical": "oklch(67.0% 0.222 37.4)",
+        "tonalRamp": [
+          "#1d0200",
+          "#490900",
+          "#7b1700",
+          "#b02500",
+          "#e73800",
+          "#ff764c",
+          "#ffa989",
+          "#ffd9c2"
+        ]
+      },
+      "orange-ink": {
+        "role": "primary",
+        "displayName": "Orange Ink",
+        "canonical": "oklch(51.0% 0.166 38.2)",
+        "tonalRamp": [
+          "#190501",
+          "#411507",
+          "#6e2912",
+          "#9f3e1e",
+          "#d1572e",
+          "#eb8566",
+          "#ffb299",
+          "#ffdfcd"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(15.9% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(45.2% 0.011 100.2)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252522",
+          "#43423e",
+          "#62615c",
+          "#84837b",
+          "#a6a59f",
+          "#cac9c4",
+          "#efeeeb"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(98.5% 0.003 106.4)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424241",
+          "#616160",
+          "#828281",
+          "#a5a5a4",
+          "#c9c9c8",
+          "#eeeeee"
+        ]
+      },
+      "white-field": {
+        "role": "neutral",
+        "displayName": "White Field",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "expert-tint": {
+        "role": "neutral",
+        "displayName": "Expert Tint",
+        "canonical": "oklch(93.6% 0.007 97.4)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#42423f",
+          "#62615e",
+          "#83827e",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeec"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(88.2% 0.003 106.5)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424241",
+          "#616160",
+          "#828281",
+          "#a5a5a3",
+          "#c9c9c8",
+          "#eeeeee"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "oklch(62.9% 0.007 97.4)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#43423f",
+          "#62615d",
+          "#83827d",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeec"
+        ]
+      },
+      "idle-arrow": {
+        "role": "neutral",
+        "displayName": "Idle Arrow",
+        "canonical": "oklch(73.1% 0.009 98.9)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#43423f",
+          "#62615d",
+          "#83827d",
+          "#a6a5a0",
+          "#cac9c5",
+          "#efeeec"
+        ]
+      },
+      "ok-ink": {
+        "role": "semantic",
+        "displayName": "OK Ink",
+        "canonical": "oklch(46.9% 0.108 151.4)",
+        "tonalRamp": [
+          "#040e06",
+          "#112c19",
+          "#234c2f",
+          "#376f47",
+          "#4d9461",
+          "#7cb58a",
+          "#abd6b4",
+          "#daf8e0"
+        ]
+      },
+      "bad-ink": {
+        "role": "semantic",
+        "displayName": "Bad Ink",
+        "canonical": "oklch(47.6% 0.159 29.5)",
+        "tonalRamp": [
+          "#190403",
+          "#41150f",
+          "#6e2820",
+          "#9e3e32",
+          "#d05647",
+          "#ea8575",
+          "#ffb2a5",
+          "#ffdfd5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The live readout's value only; weight follows the value."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Start-here page title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section and dialog headings, sentence case; app name in the header."
+      },
+      "title-sm": {
+        "displayName": "Title Sm",
+        "purpose": "Section h3s, tone column heads, the sound name."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Every setting's value, tabular, weight follows the value."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Labels and running text."
+      },
+      "body-sm": {
+        "displayName": "Body Sm",
+        "purpose": "Help text in muted ink."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tracked uppercase captions naming control groups, table columns and the readout's setting."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "MIDI log only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 10px 30px rgba(13,13,13,.16), 0 2px 6px rgba(13,13,13,.08)",
+        "purpose": "Floating layers only: diagram popover, dialogs, live readout."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 5px rgba(255,79,0,.35)",
+        "purpose": "With a 2px ink outline (2px offset) on every focusable control."
+      },
+      {
+        "name": "tab-underline",
+        "value": "inset 0 -3px 0 #ff4f00",
+        "purpose": "Active tab (edge colour on hover)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "140ms cubic-bezier(.2,.8,.2,1)",
+        "purpose": "State transitions: borders, backgrounds, tab underline, thumb scale, numeral weight."
+      },
+      {
+        "name": "readout-in",
+        "value": "opacity 180ms ease-out, transform 240ms cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Readout fades in rising 8px; hides 1.6s after the last change or on a tab change."
+      },
+      {
+        "name": "readout-weight",
+        "value": "font-variation-settings 120ms linear",
+        "purpose": "Readout numeral weight follows the value."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none; animation: none",
+        "purpose": "All motion off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "max-width: 1100px (or max-height: 820px for the sticky tone header)"
+      },
+      {
+        "name": "narrow",
+        "value": "max-width: 900px"
+      },
+      {
+        "name": "wide",
+        "value": "min-width: 1500px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default printed button: white, edge border, ink on hover.",
+      "html": "<button class=\"ds-btn\">Save .a8e</button>",
+      "css": ".ds-btn { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; font-weight: 600; color: #0d0d0d; background: #fff; border: 1px solid #8a8984; border-radius: 2px; padding: 5px 14px; min-height: 32px; cursor: pointer; transition: border-color 140ms cubic-bezier(.2,.8,.2,1), background 140ms cubic-bezier(.2,.8,.2,1); } .ds-btn:hover { border-color: #0d0d0d; } .ds-btn:active { background: #ebeae5; } .ds-btn:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); }"
+    },
+    {
+      "name": "Primary / Send Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Foundry orange with ink text: Connect, OK, Send whole sound + check.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><span class=\"ds-ico\"></span>Send whole sound + check</button>",
+      "css": ".ds-btn { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; font-weight: 600; color: #0d0d0d; background: #fff; border: 1px solid #8a8984; border-radius: 2px; padding: 5px 14px; min-height: 32px; cursor: pointer; transition: border-color 140ms cubic-bezier(.2,.8,.2,1), background 140ms cubic-bezier(.2,.8,.2,1); } .ds-btn:hover { border-color: #0d0d0d; } .ds-btn:active { background: #ebeae5; } .ds-btn:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); } .ds-btn-primary { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; background: #ff4f00; border-color: #ff4f00; } .ds-btn-primary:hover { border-color: #0d0d0d; } .ds-btn-primary:active { background: #ff4f00; } .ds-ico { width: 17px; height: 17px; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4'/%3E%3Cpath d='M6 10l6-6 6 6'/%3E%3Cpath d='M4 20h16'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4'/%3E%3Cpath d='M6 10l6-6 6 6'/%3E%3Cpath d='M4 20h16'/%3E%3C/svg%3E\") center / contain no-repeat; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Bad ink, white text: only the final Store in slot.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Store in slot</button>",
+      "css": ".ds-btn { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; font-weight: 600; color: #0d0d0d; background: #fff; border: 1px solid #8a8984; border-radius: 2px; padding: 5px 14px; min-height: 32px; cursor: pointer; transition: border-color 140ms cubic-bezier(.2,.8,.2,1), background 140ms cubic-bezier(.2,.8,.2,1); } .ds-btn:hover { border-color: #0d0d0d; } .ds-btn:active { background: #ebeae5; } .ds-btn:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); } .ds-btn-danger { background: #a32a1f; border-color: #a32a1f; color: #fff; padding: 7px 18px; } .ds-btn-danger:hover { border-color: #0d0d0d; } .ds-btn-danger:active { background: #a32a1f; }"
+    },
+    {
+      "name": "Select",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "White field, edge border, drawn ink chevron.",
+      "html": "<select class=\"ds-select\"><option>3-16 Reso Bs 1</option></select>",
+      "css": ".ds-select { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; color: #0d0d0d; background: #fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%230d0d0d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 10px center; border: 1px solid #8a8984; border-radius: 2px; padding: 5px 30px 5px 10px; min-height: 32px; appearance: none; -webkit-appearance: none; cursor: pointer; } .ds-select:hover { border-color: #0d0d0d; } .ds-select:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Plain words; active = 3px orange underline; Expert-only tabs on the tint.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-cap\">Sound</span><button class=\"ds-tab ds-active\">Common</button><button class=\"ds-tab\">Tones 1–4</button><button class=\"ds-tab ds-tab-x\">MIDI log</button></nav>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid #0d0d0d; } .ds-cap { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: #57564f; margin-right: 6px; } .ds-tab { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; font-weight: 600; color: #0d0d0d; border: 0; border-radius: 2px 2px 0 0; background: transparent; padding: 8px 12px 10px; cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow 140ms cubic-bezier(.2,.8,.2,1); } .ds-tab:hover { box-shadow: inset 0 -3px 0 #8a8984; } .ds-tab-x { background: #ebeae5; color: #57564f; } .ds-tab.ds-active, .ds-tab.ds-active:hover { color: #0d0d0d; box-shadow: inset 0 -3px 0 #ff4f00; } .ds-tab:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); }"
+    },
+    {
+      "name": "Simple/Expert Switch",
+      "kind": "custom",
+      "refersTo": "tab",
+      "description": "Two segments in an ink frame; the active one is ink.",
+      "html": "<div class=\"ds-mode\"><span class=\"ds-seg ds-on\">Simple</span><span class=\"ds-seg\">Expert</span></div>",
+      "css": ".ds-mode { display: inline-flex; border: 1px solid #0d0d0d; border-radius: 2px; overflow: hidden; font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 11px; font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: .12em; } .ds-seg { padding: 9px 12px; color: #57564f; cursor: pointer; } .ds-seg:hover { color: #0d0d0d; } .ds-seg.ds-on { background: #0d0d0d; color: #fff; }"
+    },
+    {
+      "name": "Setting Row (Simple, changed)",
+      "kind": "custom",
+      "refersTo": "setting-simple",
+      "description": "Label, orange-filled hairline axis, weighted numeral, reset; changed = orange border.",
+      "html": "<div class=\"ds-ctl ds-simple ds-changed\"><label>Cutoff</label><input type=\"range\" min=\"0\" max=\"127\" value=\"96\" style=\"--p:75.6%\"><output style=\"--w:678\">96</output><button class=\"ds-reset\" aria-label=\"Reset\"></button></div>",
+      "css": ".ds-ctl { display: grid; grid-template-columns: minmax(104px,1fr) 110px 52px 24px; gap: 8px; align-items: center; min-height: 38px; padding: 4px 8px 4px 12px; border-radius: 2px; background: #ebeae5; border: 1px solid transparent; font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; } .ds-ctl label { color: #57564f; } .ds-simple { background: #fff; border-color: #d8d8d6; } .ds-simple label { color: #0d0d0d; } .ds-changed { border-color: #ff4f00; } .ds-changed label { color: #b03600; font-weight: 700; } .ds-ctl input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; margin: 0; } .ds-ctl input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg,#ff4f00 var(--p),#8a8984 var(--p)); } .ds-ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: #ff4f00; border: 1.5px solid #0d0d0d; transition: transform 140ms; } .ds-ctl input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.25); } .ds-ctl input[type=range]:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); } .ds-ctl output { font-family: var(--display, Archivo, 'Segoe UI', system-ui, sans-serif); font-size: 15px; line-height: 1; font-variation-settings: 'wght' var(--w,450); font-variant-numeric: tabular-nums; text-align: right; } .ds-reset { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid #ff4f00; color: #b03600; background: transparent; display: inline-grid; place-items: center; cursor: pointer; } .ds-reset::before { content: ''; width: 13px; height: 13px; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4v6h6'/%3E%3Cpath d='M3.5 15a9 9 0 1 0 2.1-9.4L3 10'/%3E%3C/svg%3E\") center/contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4v6h6'/%3E%3Cpath d='M3.5 15a9 9 0 1 0 2.1-9.4L3 10'/%3E%3C/svg%3E\") center/contain no-repeat; } .ds-reset:hover { background: #ff4f00; color: #0d0d0d; }"
+    },
+    {
+      "name": "Setting Row (Expert)",
+      "kind": "custom",
+      "refersTo": "setting-expert",
+      "description": "Warm grey tint, no border, muted label.",
+      "html": "<div class=\"ds-ctl\"><label>LFO1 Fade Time</label><input type=\"range\" min=\"0\" max=\"127\" value=\"20\" style=\"--p:15.7%\"><output style=\"--w:379\">20</output><span></span></div>",
+      "css": ".ds-ctl { display: grid; grid-template-columns: minmax(104px,1fr) 110px 52px 24px; gap: 8px; align-items: center; min-height: 38px; padding: 4px 8px 4px 12px; border-radius: 2px; background: #ebeae5; border: 1px solid transparent; font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; } .ds-ctl label { color: #57564f; } .ds-ctl input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; margin: 0; } .ds-ctl input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg,#ff4f00 var(--p),#8a8984 var(--p)); } .ds-ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: #ff4f00; border: 1.5px solid #0d0d0d; transition: transform 140ms; } .ds-ctl input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.25); } .ds-ctl input[type=range]:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); } .ds-ctl output { font-family: var(--display, Archivo, 'Segoe UI', system-ui, sans-serif); font-size: 15px; line-height: 1; font-variation-settings: 'wght' var(--w,450); font-variant-numeric: tabular-nums; text-align: right; }"
+    },
+    {
+      "name": "Live Readout",
+      "kind": "custom",
+      "refersTo": "readout",
+      "description": "The signature: the setting being changed at poster size, weight tracking the value.",
+      "html": "<div class=\"ds-readout\"><span class=\"ds-rl\">Tone 1 · Cutoff</span><b class=\"ds-rv\" style=\"--w:729\">96</b><div class=\"ds-axis\" style=\"--p:75.6%\"></div></div>",
+      "css": ".ds-readout { width: 300px; padding: 12px 16px 14px; background: #fafaf8; color: #0d0d0d; border: 1px solid #0d0d0d; border-radius: 2px; box-shadow: 0 10px 30px rgba(13,13,13,.16), 0 2px 6px rgba(13,13,13,.08); } .ds-rl { display: block; font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 11px; font-weight: 600; line-height: 1.3; text-transform: uppercase; letter-spacing: .12em; color: #57564f; } .ds-rv { display: block; margin: 6px 0 10px; font-family: var(--display, Archivo, 'Segoe UI', system-ui, sans-serif); font-size: 84px; line-height: .95; font-weight: normal; font-variation-settings: 'wght' var(--w,400); letter-spacing: -.03em; transition: font-variation-settings 120ms linear; } .ds-readout:hover .ds-rv { --w: 900; } .ds-axis { height: 2px; background: linear-gradient(90deg,#ff4f00 var(--p,0%),#d8d8d6 var(--p,0%)); }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill-on",
+      "description": "Connection state: tint (off), ink (on), bad ink (error).",
+      "html": "<span class=\"ds-pill\">Not connected</span> <span class=\"ds-pill ds-on\">Connected</span>",
+      "css": ".ds-pill { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #ebeae5; color: #57564f; } .ds-pill.ds-on { background: #0d0d0d; color: #fff; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Live Specimen",
+    "overview": "The editor is a variable-font specimen sheet that happens to play a synthesizer. Every setting is a live axis: drag it and the hairline fills with orange, the numeral beside it gains weight, a poster-size readout shows the same value, and the keytar sounds different, all at once. The page is paper and ink, not a dark plugin panel; it reads like a printed parameter sheet in normal room light, next to an instrument.\n\nDensity is high and deliberate: about 1,840 parameters live in tabs, grids and four side-by-side tone columns, so the system stays quiet (hairlines, small tracked captions, system sans labels) and saves its voice for the value. One foundry orange owns everything that is live or changed; ink owns structure and the current selection; a warm grey tint marks Expert-only settings so Simple and Expert stay distinguishable in both modes (a binding product commitment).\n\nThe direction is the user-chosen \"Live specimen\" (variable-font-specimen challenger, 2026-12-08). It replaced the earlier beige and leaf-green look completely; nothing of that look belongs to this system.",
+    "keyCharacteristics": [
+      "Paper ground, ink structure, one orange for live state.",
+      "Archivo variable for headings and numerals; numeral weight follows the value.",
+      "White fields for Simple settings, warm grey tint for Expert settings.",
+      "Hairline dividers and ink rules instead of boxes and shadows; 2px corners.",
+      "A single signature: the poster-size live readout."
+    ],
+    "rules": [
+      {
+        "name": "The One Live Colour Rule",
+        "body": "Foundry orange marks only what is live or changed: a value's extent, a changed setting, the current target, the action that sends sound. If it is not live, it is ink or grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Simple-on-White Rule",
+        "body": "A Simple setting is a white field with a hairline border; an Expert setting is the warm grey tint with no border and a muted label. Never swap or merge the two; in Expert mode both are visible side by side and the difference must still read.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight-Is-Value Rule",
+        "body": "Archivo's weight axis encodes the value: numerals and the readout get heavier as the value rises. Do not use weight on values for emphasis or state; it is data.",
+        "section": "typography"
+      },
+      {
+        "name": "The Caption-Names-Controls Rule",
+        "body": "Small tracked uppercase captions name a group of controls or a table column. They never sit above a heading as a decorative kicker.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only-Floats-Cast Rule",
+        "body": "A surface casts a shadow only if it floats over content. Cards, settings, tabs and buttons never do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use foundry orange (#ff4f00) only for live or changed state and the actions that send sound; use orange ink (#b03600) whenever orange must be text.",
+      "Do put Simple settings on white with a hairline border and Expert settings on the warm tint (#ebeae5) with a muted label.",
+      "Do let numeral weight follow the value (300-800 in rows, 200-900 in the readout) and keep numerals tabular.",
+      "Do open sections with a 1px ink rule and an Archivo sentence-case heading.",
+      "Do draw icons, including status marks (check, cross, warning), as SVG masks in currentColor.",
+      "Do keep corners at 2px, except points and tokens (circles, pills).",
+      "Do give every focusable control the ink outline plus orange halo."
+    ],
+    "donts": [
+      "Don't turn the editor into a dark plugin panel; it is paper and ink.",
+      "Don't bring back the old beige and leaf-green look, or any second accent colour.",
+      "Don't put orange text on paper at #ff4f00; it fails contrast.",
+      "Don't add shadows to anything that does not float over content.",
+      "Don't use weight on values for emphasis; weight is the value.",
+      "Don't use tracked uppercase captions as kickers above headings.",
+      "Don't use font glyphs or emoji as icons."
+    ]
+  }
+}

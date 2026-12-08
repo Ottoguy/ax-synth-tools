@@ -187,6 +187,19 @@ def shown_max(e: dict) -> int:
     return max(abs(e["range"][0] + off), abs(e["range"][1] + off))
 
 
+# Roland's abbreviations keep their capitals in section headings (UI wording only).
+HEADING_ACRONYMS = {"MFX", "TVF", "TVA", "LFO", "LFO1", "LFO2", "TMT", "WG", "SW", "MIDI"}
+
+
+def heading_case(title: str) -> str:
+    """One casing for section headings (impeccable finish review 2026-12-08):
+    the manual's ALL-CAPS words become lower case except Roland's
+    abbreviations, then the first letter is capitalised. 'TONE DELAY' ->
+    'Tone delay', 'MFX CONTROL (Multi-Effect Control 1-4)' -> 'MFX control (...)'."""
+    out = re.sub(r"\b[A-Z][A-Z0-9]+\b", lambda m: m.group(0) if m.group(0) in HEADING_ACRONYMS else m.group(0).lower(), title)
+    return out[:1].upper() + out[1:]
+
+
 def split_part(text: str, n: int, i: int) -> str:
     """Editor-manual value text that covers several values ('200, 400 Hz /
     -15-+15 dB'): the part for value i if it splits into exactly n parts."""
@@ -389,7 +402,7 @@ def build() -> dict:
 
     def sec(gid, paths):
         g = groups[gid]
-        return {"id": gid, "title": g["title"], "help": readable_help(g["text"], concepts), "params": order(paths)}
+        return {"id": gid, "title": heading_case(g["title"]), "help": readable_help(g["text"], concepts), "params": order(paths)}
 
     tone_groups = [g for g in groups if g.startswith("tone.")]
     panels = [

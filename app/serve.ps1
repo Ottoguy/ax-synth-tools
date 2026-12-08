@@ -9,7 +9,7 @@ $root = [System.IO.Path]::GetFullPath((Split-Path -Parent $MyInvocation.MyComman
 $url = "http://localhost:$Port/"
 $types = @{
   '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.mjs' = 'text/javascript; charset=utf-8'
-  '.json' = 'application/json'; '.css' = 'text/css; charset=utf-8'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.ico' = 'image/x-icon'
+  '.json' = 'application/json'; '.css' = 'text/css; charset=utf-8'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.ico' = 'image/x-icon'; '.woff2' = 'font/woff2'
 }
 
 function Open-Editor {

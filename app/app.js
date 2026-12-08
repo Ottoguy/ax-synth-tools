@@ -115,12 +115,12 @@ async function sendWholePatch() {
     await new Promise((r) => setTimeout(r, 100));
     bad = differingBlocks(await readBlocks(model.meta.temporaryPatch));
   } catch (e) {
-    setVerify(`✗ No answer from the synth (${e.message}). Check the cable and try again.`, "bad");
+    setVerify(`No answer from the synth (${e.message}). Check the cable and try again.`, "bad");
     throw e;
   }
   lastVerify = { ok: !bad.length, when: new Date(), name: patch.name() };
-  setVerify(bad.length ? `✗ The synth's copy differs (${bad.join(", ")}). Try again.`
-                       : `✓ The synth now plays exactly this sound ("${patch.name()}"), checked ${lastVerify.when.toLocaleTimeString()}.`,
+  setVerify(bad.length ? `The synth's copy differs (${bad.join(", ")}). Try again.`
+                       : `The synth now plays exactly this sound ("${patch.name()}"), checked ${lastVerify.when.toLocaleTimeString()}.`,
             bad.length ? "bad" : "ok");
   log(bad.length ? `verify FAILED for ${bad.join(", ")}` : "verify OK: the synth holds exactly the patch we sent");
   scheduleStatus();
@@ -154,7 +154,7 @@ function makeControl(path, bare = false, opts = {}) {
   // ↺: back to the value from the last Read / Load / Open / New
   const reset = document.createElement("button");
   reset.className = "reset";
-  reset.textContent = "↺";
+  reset.setAttribute("aria-label", "Reset"); // drawn icon (CSS)
   reset.title = "Reset to the value before your change";
   reset.onclick = () => resetOne(path);
 
@@ -220,10 +220,12 @@ function makeControl(path, bare = false, opts = {}) {
       if (p.control === "effectType" && effectKindOf(path) !== "mfx") { // MFX: no question (user 2026-09-29; ↺ / Changes undo it)
         const kind = effectKindOf(path);
         const ok = await confirmBox(`Change the ${kind} type?`,
-          `The new type starts from its default settings; the current ${kind} settings are replaced. (You can undo with ↺.)`, "Change type");
+          `The new type starts from its default settings; the current ${kind} settings are replaced. (You can undo it with the reset arrow next to the type.)`, "Change type");
         if (!ok) { row.ctl.update(); return; }
       }
       onChange(path, Number(input.value)); describe(); mark();
+      const n = input.options.length;
+      showReadout(path, input.selectedOptions[0]?.text ?? "", n > 1 ? input.selectedIndex / (n - 1) : 1, input);
     });
     row.ctl = addControl(path, { update: () => {
       if (groups) syncGroup();
@@ -242,12 +244,20 @@ function makeControl(path, bare = false, opts = {}) {
     input.min = p.range[0];
     input.max = p.range[1];
     input.step = 1;
+    // fill the axis up to the value and let the numerals' weight follow it
+    const axis = (v) => {
+      const f = (v - p.range[0]) / ((p.range[1] - p.range[0]) || 1);
+      input.style.setProperty("--p", `${(f * 100).toFixed(1)}%`);
+      out.style.setProperty("--w", String(Math.round(300 + 500 * f)));
+      return f;
+    };
     input.addEventListener("input", () => {
       onChange(path, Number(input.value));
       out.value = display(p, Number(input.value), model.waves);
+      showReadout(path, out.value, axis(Number(input.value)), input);
       mark();
     });
-    row.ctl = addControl(path, { update: () => { const v = patch.get(path); input.value = v; out.value = display(p, v, model.waves); mark(); }, mark });
+    row.ctl = addControl(path, { update: () => { const v = patch.get(path); input.value = v; out.value = display(p, v, model.waves); axis(v); mark(); }, mark });
     row.append(input, out);
   }
   row.append(reset);
@@ -264,6 +274,39 @@ function pickerGroups(path) {
     return { cat: "MFX category", item: "an MFX type", items: model.effects.mfx.categories.map((c) => ({ name: c.name, values: c.types })) };
   }
   return null;
+}
+
+// The live readout (the design's signature): the setting being changed at poster
+// size, its weight following the value, fading out shortly after the last change.
+let readoutTimer = 0;
+function showReadout(path, text, frac, control) {
+  let el = $("readout");
+  if (!el) {
+    el = Object.assign(document.createElement("div"), { id: "readout" });
+    el.setAttribute("aria-hidden", "true"); // the control itself carries the value for assistive tech
+    el.innerHTML = `<span class="rl"></span><b class="rv"></b><div class="axis"></div>`;
+    document.body.append(el);
+  }
+  const p = model.params[path];
+  const tone = path.match(/^fm\.pat\.tone\[(\d)\]/);
+  el.querySelector(".rl").textContent = `${tone ? `Tone ${+tone[1] + 1} · ` : ""}${(p.short || p.label).split(" (")[0]}`;
+  el.querySelector(".rv").textContent = String(text).replace(/^\d+: /, "");
+  const f = Math.max(0, Math.min(1, frac));
+  el.style.setProperty("--w", String(Math.round(200 + 700 * f)));
+  el.style.setProperty("--p", `${(f * 100).toFixed(1)}%`);
+  // never cover the control being changed: when it sits under the bottom-right spot,
+  // move to the left and just above that control's row (below it if there's no room above)
+  const r = control?.getBoundingClientRect();
+  const dock = !!r && r.right > innerWidth - 340 && r.bottom > innerHeight - 220;
+  el.classList.toggle("left", dock);
+  el.style.top = "";
+  if (dock) {
+    const h = el.offsetHeight || 150, top = document.querySelector("header").offsetHeight + 8;
+    el.style.top = `${r.top - h - 12 >= top ? r.top - h - 12 : Math.min(r.bottom + 12, innerHeight - h - 8)}px`;
+  }
+  el.classList.add("show");
+  clearTimeout(readoutTimer);
+  readoutTimer = setTimeout(() => el.classList.remove("show"), 1600);
 }
 
 function isAssign(path) {
@@ -372,7 +415,7 @@ function renderPanels() {
     }
     if (pan.id === "changes") {
       div.innerHTML = `<section class="sec"><h2>Changes since the last Read / Load / Open / New</h2>
-        <p class="help">Reset (or ↺ next to a setting) puts one value back; effect settings come back as a whole effect.</p>
+        <p class="help">Reset (or the reset arrow next to a setting) puts one value back; effect settings come back as a whole effect.</p>
         <table class="ro changes" id="changetable"></table></section>
         <section class="sec sendbox" id="summary"></section>`;
       continue;
@@ -557,7 +600,7 @@ async function copyTone() {
   const from = Number($("copyfrom").value), to = Number($("copyto").value);
   if (from === to) { await confirmBox("Choose two different tones", "Pick a source and a different target tone.", "OK"); return; }
   if (!(await confirmBox(`Copy Tone ${from + 1} to Tone ${to + 1}?`,
-    `Every setting of Tone ${to + 1} is replaced by Tone ${from + 1}'s. (Undo with ↺ or the Changes tab.)`, "Copy"))) return;
+    `Every setting of Tone ${to + 1} is replaced by Tone ${from + 1}'s. (Undo with the reset arrows or the Changes tab.)`, "Copy"))) return;
   try {
     dropPending(`tone[${to}]`);
     const { block, changes } = patch.copyTone(from, to);
@@ -583,7 +626,7 @@ function effectsIntro() {
   box.innerHTML = `<h2>Signal path</h2>
     <p class="help">Click <b>MFX</b>, <b>Chorus/Delay</b> or <b>Reverb</b> to show its settings below; click a <b>Tone</b> to go to the Tones tab;
       click an <u>underlined value</u> to change it right here, including where the tones go (<u>sound output</u>, and each tone's
-      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; green = sound flows.</p>
+      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; solid black = sound flows.</p>
     <div id="diagram"></div>
     <ul class="routing" id="routing"></ul>
     <p class="help">One MFX, one chorus and one reverb per sound. A second modulation effect: use the tones' LFOs
@@ -698,6 +741,7 @@ function showPanel(id) {
   }
   for (const d of $("panels").children) d.hidden = d.id !== `panel-${id}`;
   $("logpanel").hidden = id !== "log";
+  $("readout")?.classList.remove("show"); // the readout belongs to the tab it came from
   if (id === "tones") markJump();
 }
 
@@ -756,12 +800,13 @@ function updateStatus() {
   for (const item of r.filter((x) => x.level === "warn")) {
     const li = document.createElement("li");
     li.className = item.level;
-    li.textContent = `⚠ ${item.text}`;
+    li.textContent = item.text; // warning icon drawn by CSS
     ul.append(li);
   }
   $("diagram").innerHTML = diagram(sp);
   const warn = r.some((x) => x.level === "warn");
-  tab("effects").textContent = `${model.panels.find((p) => p.id === "effects").title}${warn ? " ⚠" : ""}`;
+  tab("effects").classList.toggle("warn", warn); // warning icon drawn by CSS
+  tab("effects").title = warn ? "An effect is set up but can't be heard: see the warnings on the Effects tab" : "";
 
   for (const el of document.querySelectorAll(".tonestate")) {
     const on = sp.tones[Number(el.dataset.tone)].on;
@@ -834,7 +879,7 @@ function renderSummary(n) {
     <p><b>${n}</b> change${n === 1 ? "" : "s"} to "<b class="pname"></b>". ${state}</p>
     <div class="sendrow"><button class="sendbig">Send whole sound to synth + check</button><span class="verify"></span></div>
     <p class="help"><b>What does sending do?</b> It <b>replaces the sound the synth is playing right now</b> (its working copy)
-    with exactly what you see here, then reads it back and compares, so you get a ✓ when the synth has it.
+    with exactly what you see here, then reads it back and compares, so you see a check mark when the synth has it.
     Sending never touches your <b>256 stored sounds</b> (only "Store in synth slot" does). Selecting another sound on the keytar brings back the stored version
     and discards this one.</p>
     <h3>Happy with it? Keep it</h3>
@@ -849,22 +894,22 @@ function renderSummary(n) {
   box.querySelector(".sendbig").onclick = () => sendWholePatch().catch(fail);
   box.querySelector("#revertall2").onclick = revertAll;
   box.querySelector("#store2").onclick = openStore;
-  if (lastVerify) setVerify(lastVerify.ok ? `✓ Last check: the synth had exactly "${lastVerify.name}" (${lastVerify.when.toLocaleTimeString()}).`
-                                           : "✗ The last check found a difference.", lastVerify.ok ? "ok" : "bad");
+  if (lastVerify) setVerify(lastVerify.ok ? `Last check: the synth had exactly "${lastVerify.name}" (${lastVerify.when.toLocaleTimeString()}).`
+                                           : "The last check found a difference.", lastVerify.ok ? "ok" : "bad");
 }
 
 // ---------------------------------------------------------------- routing diagram (SVG)
 function diagram(sp) {
   const W = 760, H = 172;
-  const act = "var(--ok)", idle = "var(--line2)";
+  const act = "var(--flow)", idle = "var(--idle)";
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const box = (x, y, w, h, title, sub, on, go) =>
     `<g class="node ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}"` : ""}>` +
-    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Show these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>` +
+    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Show these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>` +
     `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 2 : h / 2 + 4)}" class="t">${esc(title)}</text>` +
     (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 11}" class="s">${esc(sub)}</text>` : "") + `</g>`;
   // Arrow style: dotted only when its value is 0; otherwise solid, thicker the closer
-  // the value is to its maximum (levels and sends are 0..127). Green = sound flows.
+  // the value is to its maximum (levels and sends are 0..127). Solid ink = sound flows.
   const MAXV = 127;
   const width = (v) => (v > 0 ? 1.2 + 5.3 * Math.min(1, v / MAXV) : 1.2);
   const label = (x, y, text, key, on = false, anchor = "middle", tip = "Click to change") =>
@@ -913,7 +958,7 @@ function diagram(sp) {
   s += edge(mfx.x + mfx.w, mfx.y + 40, rev.x, rev.y + 10, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 452, 128, "mfxRev", sp.mfx.rev);
   const choFed = choOn && (anyCho || (mfxLive && sp.mfx.cho > 0));
   s += edge(cho.x + cho.w, cho.y + 20, out.x, out.y + 10, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 668, 30, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
-  s += edge(cho.x + 75, cho.y + cho.h, rev.x + 75, rev.y, choFed && sp.chorus.toReverb && revOn, `output: ${shown("fm.pat.cho.chorusOutputSelect")}`, cho.x + 122, 90, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
+  s += edge(cho.x + 75, cho.y + cho.h, rev.x + 75, rev.y, choFed && sp.chorus.toReverb && revOn, `output: ${shown("fm.pat.cho.chorusOutputSelect")}`, cho.x + 122, 110, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
   s += edge(rev.x + rev.w, rev.y + 20, out.x, out.y + 38, revOn, `level ${sp.reverb.level}`, 668, 150, "revLevel", sp.reverb.level);
   for (const t of sp.tones) {
     s += box(12, tonesY(t.tone), 112, 30, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
@@ -940,7 +985,7 @@ function openStore() {
     sel.onchange = () => readSlotName();
     $("store-backup").onchange = updateStoreButton;
     $("store-cancel").onclick = () => $("storedlg").close();
-    $("store-go").onclick = () => storeInSlot().catch((e) => { fail(e); setStoreResult(`✗ ${e.message}`, "bad"); updateStoreButton(); });
+    $("store-go").onclick = () => storeInSlot().catch((e) => { fail(e); setStoreResult(`${e.message}`, "bad"); updateStoreButton(); });
   }
   if (lastSlot !== null) sel.value = String(lastSlot);
   $("store-backup").checked = false;
@@ -1004,10 +1049,10 @@ async function storeInSlot() {
   // 3. read back and compare
   const bad = differingBlocks(await readBlocks(userPatchAddress(n)));
   if (bad.length) {
-    setStoreResult(`✗ Slot ${label} doesn't match after writing (${bad.join(", ")}).${$("store-download").checked ? " The backup file of the old sound was downloaded." : ""}`, "bad");
+    setStoreResult(`Slot ${label} doesn't match after writing (${bad.join(", ")}).${$("store-download").checked ? " The backup file of the old sound was downloaded." : ""}`, "bad");
     log(`store FAILED for slot ${label}: ${bad.join(", ")}`);
   } else {
-    setStoreResult(`✓ Stored "${patch.name()}" in slot ${label} and read it back. To be sure it survives power-off: switch the synth off and on, then Load slot ${label}.`, "ok");
+    setStoreResult(`Stored "${patch.name()}" in slot ${label} and read it back. To be sure it survives power-off: switch the synth off and on, then Load slot ${label}.`, "ok");
     log(`stored "${patch.name()}" in slot ${label} (verified by read-back)`);
     slotName = patch.name();
   }
@@ -1358,7 +1403,7 @@ async function runSelftest() {
   const [wOut, dOut] = w("mfxOut"), [wCho, dCho] = w("mfxCho"), [wRev, dRev] = w("mfxRev");
   res.push(`arrowWidths=${wOut.toFixed(1)}/${wCho.toFixed(1)}/${wRev.toFixed(1)} dotted=${dOut}/${dCho}/${dRev}`);
   patch.set("fm.pat.mfx.mfxReverbSendLevel", 60); updateStatus();
-  res.push(`routingWarn=${revWarn} routingOk=${revOk} diagram=${!!svg} activeEdges=${svg.querySelectorAll('path[stroke="var(--ok)"]').length} effectsTab="${tab("effects").textContent}"`);
+  res.push(`routingWarn=${revWarn} routingOk=${revOk} diagram=${!!svg} activeEdges=${svg.querySelectorAll('path[stroke="var(--flow)"]').length} effectsTab="${tab("effects").textContent}"`);
   // tone columns + edit together
   setLinked(0, true); setLinked(2, true);
   onChange("fm.pat.tone[0].tvfCutoffFrequency", 33);

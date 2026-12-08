@@ -68,7 +68,7 @@
   </dialog>
   <dialog id="storedlg">
     <h2>Store this sound in a memory slot</h2>
-    <p class="warn">⚠ This <b>permanently replaces</b> the sound in the slot you choose. It's the only thing in this editor that changes your stored sounds.</p>
+    <p class="warn">This <b>permanently replaces</b> the sound in the slot you choose. It's the only thing in this editor that changes your stored sounds.</p>
     <label class="field">Memory slot
       <select id="store-slot"></select>
     </label>
@@ -98,7 +98,7 @@
         <li>Close any other program that uses the synth, if one is open: only one program at a time can talk to it.</li>
         <li>Open the editor in <b>Microsoft Edge</b> or <b>Google Chrome</b> (you're here, so that worked): either the online link, or the downloaded version started with
           <b>Start-AX-Synth-Editor.bat</b>. If you started the downloaded version, keep its small black window open while you use it.</li>
-        <li>Click <b>Connect</b>. The first time, Edge asks about MIDI devices: click <b>Allow</b>. The status turns green.</li>
+        <li>Click <b>Connect</b>. The first time, Edge asks about MIDI devices: click <b>Allow</b>. The status then says <b>Connected</b>.</li>
       </ol>
 
       <h3>2. Pick a sound to start from</h3>
@@ -118,16 +118,16 @@
             To change several tones at once, tick their column headers (<b>Edit together</b>): a change in a ticked column goes to all ticked columns.</li>
         <li><b>Controllers</b>: what the modulation bar, D-Beam, ribbon and aftertouch knob do in this sound (targets and amounts). Tick <b>show expert targets</b> to list every possible target, not only the everyday ones.</li>
         <li><b>Effects</b>: one multi-effect (MFX), a chorus/delay and a reverb. The diagram at the top shows how the sound flows through them;
-            green arrows carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
-        <li>Hover over a setting's name to see what it does. Green-edged settings are levels and sends (how loud something is, or how much goes to the chorus/reverb).</li>
-        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings on a beige background. Expert adds every other setting, in green.</li>
+            solid black arrows carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
+        <li>Hover over a setting's name to see what it does. A small dot before a name marks levels and sends (how loud something is, or how much goes to the chorus/reverb).</li>
+        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings (on white). Expert adds every other setting (on grey).</li>
       </ul>
 
       <h3>4. Undo, and make sure the synth has it</h3>
       <ul>
-        <li>A changed setting shows a small <b>↺</b> button: click it to go back to the value you started from.</li>
+        <li>A changed setting turns orange and shows a small <b>reset arrow</b>: click it to go back to the value you started from.</li>
         <li>The <b>Changes</b> tab lists everything you changed (which tab and section it's on, before and now), with <b>Revert all</b> and a summary at the bottom.</li>
-        <li><b>Send whole sound + check</b> (top right) replaces the sound the synth is playing right now with exactly what you see, then reads it back and shows ✓. Use it whenever you're unsure what the synth has.</li>
+        <li><b>Send whole sound + check</b> (top right) replaces the sound the synth is playing right now with exactly what you see, then reads it back and shows a check mark when the synth has it exactly. Use it whenever you're unsure what the synth has.</li>
       </ul>
 
       <h3>5. Keep a sound</h3>
@@ -142,7 +142,7 @@
       <ul>
         <li>"AX-Synth not found": another program still uses the synth, or it's off or unplugged. Close the other program and click Connect again.</li>
         <li>Edge never asked about MIDI: click the lock icon in the address bar → Site permissions → MIDI devices → Allow, then reload.</li>
-        <li>Can't hear an effect? The diagram and the ⚠ lines on the <b>Effects</b> tab show why.</li>
+        <li>Can't hear an effect? The diagram and the warning lines on the <b>Effects</b> tab show why (the tab shows a warning sign).</li>
         <li>Anything else: switch to <b>Expert</b>, open the <b>MIDI log</b> tab, click <b>Copy log</b>, and send it along with a description.</li>
       </ul>
     </section>

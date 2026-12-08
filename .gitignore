@@ -50,6 +50,8 @@ htmlcov/
 # but it is machine-local: don't commit it.
 .claude/skills/impeccable/scripts/bin/
 .impeccable/home/
+# impeccable catalog images (third-party), downloaded as a quality bar
+.impeccable/reference/
 .impeccable/*.cache.json
 .ponytail/
 graphify-out/

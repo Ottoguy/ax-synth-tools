@@ -23,6 +23,7 @@ jobs:
           mkdir -p "dist/AX-Synth-Web-Editor"
           cp app/README.md app/index.html app/style.css app/*.js app/model.json \
              app/Start-AX-Synth-Editor.bat app/serve.ps1 app/serve.py LICENSE "dist/AX-Synth-Web-Editor/"
+          cp -r app/fonts "dist/AX-Synth-Web-Editor/fonts"
           cd dist && zip -r AX-Synth-Web-Editor.zip AX-Synth-Web-Editor
       - name: Create or update the release
         env:
