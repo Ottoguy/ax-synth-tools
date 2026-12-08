@@ -325,20 +325,36 @@ function setEffectView(kind) {
 function renderPanels() {
   const nav = $("tabs");
   const main = $("panels");
-  const panels = [
-    { id: "help", title: "Start here" },
-    model.panels.find((p) => p.id === "common"),
-    { id: "tones", title: "Tones 1–4" },
-    { id: "controllers", title: "Controllers" },
-    ...model.panels.filter((p) => p.tone === undefined && p.id !== "common"),
-    { id: "changes", title: "Changes" }, { id: "system", title: "System (read-only)" }, { id: "log", title: "MIDI log" },
+  const byId = (id) => model.panels.find((p) => p.id === id);
+  // tabs in three groups by purpose (user decision 2026-12-08); Start here is the "?" button
+  const groups = [
+    ["Sound", [byId("common"), { id: "tones", title: "Tones 1–4" }, { id: "controllers", title: "Controllers" }, byId("effects")]],
+    ["Advanced", [byId("tmt"), byId("matrix")]],
+    ["Tools", [{ id: "changes", title: "Changes" }, { id: "system", title: "System", tip: "System and Setup settings, read from the synth (read-only)" }, { id: "log", title: "MIDI log" }]],
+    ["", [{ id: "help", title: "?", tip: "Start here: how to use this editor" }]],
   ];
+  const panels = [];
+  for (const [caption, list] of groups) {
+    const g = document.createElement("div");
+    g.className = "tabgroup";
+    g.setAttribute("role", "group");
+    if (caption) {
+      g.setAttribute("aria-label", caption);
+      g.append(Object.assign(document.createElement("span"), { className: "tabcap", textContent: caption }));
+    }
+    for (const pan of list) {
+      const btn = document.createElement("button");
+      btn.textContent = pan.title;
+      btn.dataset.panel = pan.id;
+      if (pan.tip) btn.title = pan.tip;
+      if (pan.id === "help") { btn.setAttribute("aria-label", pan.tip); btn.classList.add("helptab"); }
+      btn.onclick = () => showPanel(pan.id);
+      g.append(btn);
+      panels.push(pan);
+    }
+    nav.append(g);
+  }
   for (const pan of panels) {
-    const btn = document.createElement("button");
-    btn.textContent = pan.title;
-    btn.dataset.panel = pan.id;
-    btn.onclick = () => showPanel(pan.id);
-    nav.append(btn);
     if (pan.id === "log") continue;
     const div = document.createElement("div");
     div.id = `panel-${pan.id}`;
@@ -350,7 +366,7 @@ function renderPanels() {
     }
     if (pan.id === "system") {
       div.innerHTML = `<section class="sec"><h2>System and Setup (read from the synth, not editable here)</h2>
-        <p class="help">Press "Read from synth" to fill this in. Change these on the synth's panel if needed.</p>
+        <p class="help">Press "Read" (next to Connect) to fill this in. Change these on the synth's panel if needed.</p>
         <table class="ro" id="systable"></table></section>`;
       continue;
     }
@@ -422,17 +438,53 @@ function renderPanels() {
   try { seen = localStorage.getItem("axsynth.seenHelp") === "1"; localStorage.setItem("axsynth.seenHelp", "1"); } catch { /* storage unavailable */ }
   let wanted = location.hash.slice(1); // e.g. #tones opens that tab
   if (/^tone\d$/.test(wanted)) wanted = "tones";
-  showPanel([...$("tabs").children].some((x) => x.dataset.panel === wanted) ? wanted : seen ? "common" : "help");
+  showPanel([...tabButtons()].some((x) => x.dataset.panel === wanted) ? wanted : seen ? "common" : "help");
 }
 
 // The four tones side by side: one row per setting, one column per tone.
+// Short names for the Tones jump bar (navigation labels only; the section titles stay).
+const TONE_JUMP = { "tone.wg": "Wave & pitch", "tone.delay": "Delay", "tone.pitch_env": "Pitch env", "tone.tvf": "Filter",
+  "tone.tvf_env": "Filter env", "tone.tva": "Amp", "tone.tva_env": "Amp env", "tone.output": "Outputs", "tone.lfo": "LFOs",
+  "tone.step_lfo": "Step LFO", "tone.control_sw": "Control" };
+
 function renderTones(div) {
-  div.append(columnHeader());
-  div.append(copyToneBar());
+  const head = columnHeader();
+  const jump = document.createElement("nav");
+  jump.className = "tonejump";
+  jump.setAttribute("aria-label", "Tone sections");
+  jump.innerHTML = `<span class="cap">Jump to</span>`;
+  head.append(jump);
+  div.append(head, copyToneBar());
   for (const s of TONE_PANELS[0].sections) {
     if (!s.params.length) continue;
-    div.append(toneTable(s.title, s.help, s.params));
+    const sec = toneTable(s.title, s.help, s.params);
+    sec.id = `tsec-${s.id}`;
+    div.append(sec);
+    const b = document.createElement("button");
+    b.textContent = TONE_JUMP[s.id] || s.title.split(/[:(]/)[0].trim();
+    b.dataset.sec = sec.id;
+    b.onclick = () => scrollTo({ top: scrollY + sec.getBoundingClientRect().top - jumpOffset(), behavior: "smooth" });
+    jump.append(b);
   }
+  addEventListener("scroll", () => { if (!jumpFrame) jumpFrame = requestAnimationFrame(markJump); }, { passive: true });
+}
+// height of what sticks above the tone sections (page header + column header with the jump bar)
+const jumpOffset = () => {
+  const col = document.querySelector("#panel-tones .colheader");
+  return document.querySelector("header").offsetHeight + (getComputedStyle(col).position === "sticky" ? col.offsetHeight : 0) + 12;
+};
+let jumpFrame = 0;
+function markJump() {
+  jumpFrame = 0;
+  if ($("panel-tones").hidden) return;
+  const y = jumpOffset() + 2;
+  let current = null;
+  const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2; // last sections can't reach the top
+  for (const b of document.querySelectorAll(".tonejump button")) {
+    const sec = $(b.dataset.sec);
+    if (!sec.hidden && (atBottom || sec.getBoundingClientRect().top <= y)) current = b;
+  }
+  for (const b of document.querySelectorAll(".tonejump button")) b.classList.toggle("here", b === current);
 }
 
 function toneTable(title, help, tone0Paths) {
@@ -530,28 +582,23 @@ function effectsIntro() {
   box.className = "sec routingbox";
   box.innerHTML = `<h2>Signal path</h2>
     <p class="help">Click <b>MFX</b>, <b>Chorus/Delay</b> or <b>Reverb</b> to show its settings below; click a <b>Tone</b> to go to the Tones tab;
-      click an <u>underlined value</u> on an arrow to change it right here. Arrows get thicker as the value rises; dotted = value 0; green = sound flows.</p>
+      click an <u>underlined value</u> to change it right here, including where the tones go (<u>sound output</u>, and each tone's
+      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; green = sound flows.</p>
     <div id="diagram"></div>
-    <div class="assignrow" id="assignrow"><div class="assignhead"><b>Where the tones go</b>
-      <span class="hint">OUTPUT ASSIGN: MFX = through the multi-effect; L+R / L / R = straight to the output. The per-tone settings only apply when the sound's OUTPUT ASSIGN is TONE.</span></div></div>
     <ul class="routing" id="routing"></ul>
     <p class="help">One MFX, one chorus and one reverb per sound. A second modulation effect: use the tones' LFOs
     (Tones tab → LFO: DEPTH TVA = tremolo, DEPTH PAN = auto-pan, DEPTH PITCH = vibrato) or an MFX combination
     (27 TREMOLO CHORUS, 66–77).</p>`;
-  box.querySelector("#diagram").addEventListener("click", onDiagramClick);
-  const row = box.querySelector("#assignrow");
-  const grid = document.createElement("div");
-  grid.className = "assigngrid";
-  const whole = makeControl("fm.pat.common.patchOutputAssign");
-  whole.querySelector("label").textContent = "Whole sound";
-  grid.append(whole);
-  for (let t = 0; t < 4; t++) {
-    const c = makeControl(`fm.pat.tone[${t}].toneOutputAssign`);
-    c.querySelector("label").textContent = `Tone ${t + 1}`;
-    c.classList.add("toneassign");
-    grid.append(c);
-  }
-  row.append(grid);
+  const dia = box.querySelector("#diagram");
+  dia.addEventListener("click", onDiagramClick);
+  dia.addEventListener("keydown", (ev) => {
+    const edit = ev.target.closest("[data-edit]");
+    if (!edit || (ev.key !== "Enter" && ev.key !== " ")) return;
+    ev.preventDefault();
+    const r = edit.getBoundingClientRect();
+    openEdgeEditor(edit.dataset.edit, { clientX: r.left, clientY: r.bottom });
+    edgePop?.el.querySelector("select, input")?.focus();
+  });
   return box;
 }
 
@@ -595,9 +642,14 @@ function openEdgeEditor(key, ev) {
     const row = makeControl(path);
     const tone = path.match(/^fm\.pat\.tone\[(\d)\]/);
     if (tone) row.querySelector("label").textContent = `Tone ${+tone[1] + 1}: ${row.querySelector("label").textContent}`;
+    if (key === "outAssign" && tone && patch.get("fm.pat.common.patchOutputAssign") !== 13) row.classList.add("inactive");
     row.ctl.update();
     rows.push(row);
     el.append(row);
+  }
+  if (key === "outAssign") {
+    el.append(Object.assign(document.createElement("p"), { className: "hint",
+      textContent: "The per-tone settings only count when the sound's OUTPUT ASSIGN is TONE." }));
   }
   if (!paths.length) el.append(Object.assign(document.createElement("p"), { textContent: "No tone is switched on." }));
   document.body.append(el);
@@ -640,9 +692,13 @@ function renderEffects() {
 }
 
 function showPanel(id) {
-  for (const b of $("tabs").children) b.classList.toggle("active", b.dataset.panel === id);
+  for (const b of tabButtons()) {
+    b.classList.toggle("active", b.dataset.panel === id);
+    if (b.dataset.panel === id) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
   for (const d of $("panels").children) d.hidden = d.id !== `panel-${id}`;
   $("logpanel").hidden = id !== "log";
+  if (id === "tones") markJump();
 }
 
 // ---------------------------------------------------------------- simple / expert mode
@@ -663,16 +719,19 @@ function applyMode() {
     const items = sec.querySelectorAll(".grid > .ctl, .trow");
     sec.hidden = simple && items.length > 0 && !sec.querySelector(".grid > .ctl.simple, .trow.simple");
   }
-  for (const b of $("tabs").children) {
+  for (const b of tabButtons()) {
     // expert-only: System, MIDI log, and model tabs without a simple setting
     const pan = model.panels.find((p) => p.id === b.dataset.panel);
     const expertOnly = ["system", "log"].includes(b.dataset.panel) ||
-      (pan && !pan.sections.some((s) => s.params.some((x) => model.params[x].simple)));
+      Boolean(pan && !pan.sections.some((s) => s.params.some((x) => model.params[x].simple))); // Boolean: toggle(x, undefined) would flip
     b.hidden = simple && expertOnly;
     b.classList.toggle("tab-expert", expertOnly);
     b.classList.toggle("tab-simple", !expertOnly);
   }
-  const current = [...$("tabs").children].find((b) => b.classList.contains("active"));
+  for (const b of document.querySelectorAll(".tonejump button")) b.hidden = $(b.dataset.sec).hidden;
+  markJump();
+  for (const g of $("tabs").querySelectorAll(".tabgroup")) g.hidden = ![...g.querySelectorAll("button")].some((b) => !b.hidden);
+  const current = [...tabButtons()].find((b) => b.classList.contains("active"));
   if (current && current.hidden) showPanel("common");
   if (simple && !$("logpanel").hidden) showPanel("common");
   try { localStorage.setItem("axsynth.expert", expert() ? "1" : "0"); } catch { /* storage unavailable */ }
@@ -701,8 +760,6 @@ function updateStatus() {
     ul.append(li);
   }
   $("diagram").innerHTML = diagram(sp);
-  const byTone = patch.get("fm.pat.common.patchOutputAssign") === 13;
-  for (const el of document.querySelectorAll("#assignrow .toneassign")) el.classList.toggle("inactive", !byTone);
   const warn = r.some((x) => x.level === "warn");
   tab("effects").textContent = `${model.panels.find((p) => p.id === "effects").title}${warn ? " ⚠" : ""}`;
 
@@ -757,8 +814,11 @@ function whereIs(path) {
   }
   return WHERE.get(path) || ["", ""];
 }
+function tabButtons() {
+  return $("tabs").querySelectorAll("button");
+}
 function tab(id) {
-  return [...$("tabs").children].find((b) => b.dataset.panel === id);
+  return [...tabButtons()].find((b) => b.dataset.panel === id);
 }
 
 // Summary at the bottom of the Changes page: what the synth has and how to send it all.
@@ -772,7 +832,7 @@ function renderSummary(n) {
       : `"Send changes live" is off: the synth still plays the sound from before your changes.`;
   box.innerHTML = `<h2>Summary</h2>
     <p><b>${n}</b> change${n === 1 ? "" : "s"} to "<b class="pname"></b>". ${state}</p>
-    <div class="sendrow"><button class="sendbig">⬆ Send whole sound to synth + check</button><span class="verify"></span></div>
+    <div class="sendrow"><button class="sendbig">Send whole sound to synth + check</button><span class="verify"></span></div>
     <p class="help"><b>What does sending do?</b> It <b>replaces the sound the synth is playing right now</b> (its working copy)
     with exactly what you see here, then reads it back and compares, so you get a ✓ when the synth has it.
     Sending never touches your <b>256 stored sounds</b> (only "Store in synth slot" does). Selecting another sound on the keytar brings back the stored version
@@ -795,31 +855,34 @@ function renderSummary(n) {
 
 // ---------------------------------------------------------------- routing diagram (SVG)
 function diagram(sp) {
-  const W = 760, H = 250;
+  const W = 760, H = 172;
   const act = "var(--ok)", idle = "var(--line2)";
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const box = (x, y, w, h, title, sub, on, go) =>
     `<g class="node ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}"` : ""}>` +
     `<title>${go === "tones" ? "Open the Tones tab" : go ? "Show these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>` +
-    `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 3 : h / 2 + 4)}" class="t">${esc(title)}</text>` +
-    (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 12}" class="s">${esc(sub)}</text>` : "") + `</g>`;
+    `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 2 : h / 2 + 4)}" class="t">${esc(title)}</text>` +
+    (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 11}" class="s">${esc(sub)}</text>` : "") + `</g>`;
   // Arrow style: dotted only when its value is 0; otherwise solid, thicker the closer
   // the value is to its maximum (levels and sends are 0..127). Green = sound flows.
   const MAXV = 127;
   const width = (v) => (v > 0 ? 1.2 + 5.3 * Math.min(1, v / MAXV) : 1.2);
-  const edge = (x1, y1, x2, y2, on, label, lx, ly, key, value = on ? MAXV / 2 : 0) => {
+  const label = (x, y, text, key, on = false, anchor = "middle", tip = "Click to change") =>
+    `<text x="${x}" y="${y}" style="text-anchor:${anchor}" class="e ${on ? "on" : ""}${key ? " link" : ""}"${key ? ` data-edit="${key}" tabindex="0" role="button"` : ""}>` +
+    `${key ? `<title>${esc(tip)}</title>` : ""}${esc(text)}</text>`;
+  const edge = (x1, y1, x2, y2, on, text, lx, ly, key, value = on ? MAXV / 2 : 0) => {
     const mx = (x1 + x2) / 2;
     const zero = !(value > 0);
     return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${on ? act : idle}" stroke-width="${width(value).toFixed(2)}"` +
       `${zero ? ' stroke-dasharray="4 4"' : ""} stroke-linecap="round" marker-end="url(#${on ? "a1" : "a0"})"/>` +
-      (label ? `<text x="${lx ?? mx}" y="${ly ?? (y1 + y2) / 2 - 4}" class="e ${on ? "on" : ""}${key ? " link" : ""}"${key ? ` data-edit="${key}"` : ""}>` +
-        `${key ? "<title>Click to change</title>" : ""}${esc(label)}</text>` : "");
+      (text ? label(lx ?? mx, ly ?? (y1 + y2) / 2 - 4, text, key, on) : "");
   };
-  const tonesY = (t) => 18 + t * 56;
-  const mfx = { x: 250, y: 92, w: 150, h: 54 };
-  const cho = { x: 470, y: 18, w: 150, h: 48 };
-  const rev = { x: 470, y: 176, w: 150, h: 48 };
-  const out = { x: 680, y: 92, w: 70, h: 54 };
+  const tonesY = (t) => 18 + t * 38;          // tone boxes 30 high
+  const TX = 172;                               // where tone arrows start (room for "→ MFX")
+  const mfx = { x: 270, y: 60, w: 150, h: 46 };
+  const cho = { x: 490, y: 6, w: 150, h: 40 };
+  const rev = { x: 490, y: 124, w: 150, h: 40 };
+  const out = { x: 690, y: 60, w: 64, h: 46 };
   const mfxOn = sp.mfx.type !== 0;
   const choOn = sp.chorus.type !== 0 && sp.chorus.level > 0;
   const revOn = sp.reverb.type !== 0 && sp.reverb.level > 0;
@@ -827,11 +890,14 @@ function diagram(sp) {
     `<marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0L10,5L0,10z" fill="${act}"/></marker>` +
     `<marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0L10,5L0,10z" fill="${idle}"/></marker></defs>`;
   const shown = (path) => display(model.params[path], patch.get(path), model.waves);
-  s += `<text x="190" y="${H - 6}" class="e link" data-edit="outAssign"><title>Click to change</title>output assign: ${esc(shown("fm.pat.common.patchOutputAssign"))}</text>`;
+  // where the tones go (OUTPUT ASSIGN): the sound's, and each tone's when the sound's is TONE
+  const byTone = patch.get("fm.pat.common.patchOutputAssign") === 13;
+  s += label(12, 11, `sound output: ${shown("fm.pat.common.patchOutputAssign")}`, "outAssign", false, "start", "Click to change where the sound goes (OUTPUT ASSIGN)");
   for (const t of sp.tones) {
-    const y = tonesY(t.tone) + 20;
-    if (t.on && t.via) s += edge(130, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out);
-    if (t.on && !t.via) s += edge(130, y, out.x, out.y + 10 + t.tone * 10, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", 400, 60, undefined, t.out);
+    const y = tonesY(t.tone) + 15;
+    if (byTone) s += label(130, y - 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`);
+    if (t.on && t.via) s += edge(TX, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out);
+    if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 8 + t.tone * 9, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", 440, 58, undefined, t.out);
   }
   const on = sp.tones.filter((t) => t.on);
   const choSends = on.map((t) => `${t.tone + 1}:${t.cho}`).join(" ");
@@ -839,18 +905,18 @@ function diagram(sp) {
   const maxCho = Math.max(0, ...on.map((t) => t.cho));
   const maxRev = Math.max(0, ...on.map((t) => t.rev));
   const anyCho = maxCho > 0, anyRev = maxRev > 0;
-  s += edge(130, 40, cho.x, cho.y + 14, anyCho && choOn, `tone sends ${choSends || "–"}`, 300, 22, "toneCho", maxCho);
-  s += edge(130, 190, rev.x, rev.y + 34, anyRev && revOn, `tone sends ${revSends || "–"}`, 300, 232, "toneRev", maxRev);
+  s += edge(TX, 26, cho.x, cho.y + 12, anyCho && choOn, `tone sends ${choSends || "–"}`, 330, 16, "toneCho", maxCho);
+  s += edge(TX, 150, rev.x, rev.y + 28, anyRev && revOn, `tone sends ${revSends || "–"}`, 330, 168, "toneRev", maxRev);
   const mfxLive = on.some((t) => t.via);
-  s += edge(mfx.x + mfx.w, mfx.y + 27, out.x, out.y + 27, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, undefined, undefined, "mfxOut", sp.mfx.out);
-  s += edge(mfx.x + mfx.w, mfx.y + 8, cho.x, cho.y + 34, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 440, 80, "mfxCho", sp.mfx.cho);
-  s += edge(mfx.x + mfx.w, mfx.y + 46, rev.x, rev.y + 14, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 440, 168, "mfxRev", sp.mfx.rev);
+  s += edge(mfx.x + mfx.w, mfx.y + 23, out.x, out.y + 23, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 520, 79, "mfxOut", sp.mfx.out);
+  s += edge(mfx.x + mfx.w, mfx.y + 6, cho.x, cho.y + 30, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 452, 48, "mfxCho", sp.mfx.cho);
+  s += edge(mfx.x + mfx.w, mfx.y + 40, rev.x, rev.y + 10, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 452, 128, "mfxRev", sp.mfx.rev);
   const choFed = choOn && (anyCho || (mfxLive && sp.mfx.cho > 0));
-  s += edge(cho.x + cho.w, cho.y + 24, out.x, out.y + 12, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, undefined, undefined, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
-  s += edge(cho.x + 75, cho.y + cho.h, rev.x + 75, rev.y, choFed && sp.chorus.toReverb && revOn, `output: ${shown("fm.pat.cho.chorusOutputSelect")}`, cho.x + 28, 150, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
-  s += edge(rev.x + rev.w, rev.y + 24, out.x, out.y + 42, revOn, `level ${sp.reverb.level}`, undefined, undefined, "revLevel", sp.reverb.level);
+  s += edge(cho.x + cho.w, cho.y + 20, out.x, out.y + 10, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 668, 30, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
+  s += edge(cho.x + 75, cho.y + cho.h, rev.x + 75, rev.y, choFed && sp.chorus.toReverb && revOn, `output: ${shown("fm.pat.cho.chorusOutputSelect")}`, cho.x + 122, 90, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
+  s += edge(rev.x + rev.w, rev.y + 20, out.x, out.y + 38, revOn, `level ${sp.reverb.level}`, 668, 150, "revLevel", sp.reverb.level);
   for (const t of sp.tones) {
-    s += box(20, tonesY(t.tone), 110, 40, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
+    s += box(12, tonesY(t.tone), 112, 30, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
   }
   s += box(mfx.x, mfx.y, mfx.w, mfx.h, "MFX", sp.mfx.type ? sp.mfx.name : "THROUGH (no effect)", mfxOn, "mfx");
   s += box(cho.x, cho.y, cho.w, cho.h, "Chorus/Delay", sp.chorus.type ? sp.chorus.name : "OFF", choOn, "chorus");
@@ -1055,7 +1121,7 @@ function renderControllers() {
   const beam = section("D-Beam", "Wave your hand over the beam. In PITCH or FILTER mode it works by itself; in ASSIGNABLE mode it sends a controller (CC) number, and this is what that does in this sound.");
   const bg = beam.querySelector(".grid");
   if (cc === null) {
-    note(beam, "Connect (or click Read from synth) to see which CC the D-Beam sends. It's a synth setting, not part of the sound.");
+    note(beam, "Connect (or click Read) to see which CC the D-Beam sends. It's a synth setting, not part of the sound.");
   } else {
     const lo = systemValues["fm.system.controller.beamRangeLower"], hi = systemValues["fm.system.controller.beamRangeUpper"];
     // one box: what the beam sends, and what that does in this sound
@@ -1246,7 +1312,7 @@ applyMode();
 // the tone column header sticks just below the (variable-height) page header
 const setHdr = () => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header").offsetHeight}px`);
 setHdr();
-addEventListener("resize", setHdr);
+new ResizeObserver(setHdr).observe(document.querySelector("header")); // mode switch / wrapping change its height
 log(`model: ${Object.keys(model.params).length} parameters from ${model.meta.generator}`);
 if (!navigator.requestMIDIAccess) setStatus("No Web MIDI in this browser: use Edge or Chrome", "err");
 if (location.hash === "#store") openStore(); // shortcut (also used for screenshots)
@@ -1310,7 +1376,7 @@ async function runSelftest() {
   res.push(`resetShown=${shown} resetBack=${patch.get(cutoff) === original.get(cutoff)} resetHidden=${cell.querySelector("button.reset").hidden}`);
   // simple / expert mode
   $("expert").checked = false; applyMode();
-  const simpleTabs = [...$("tabs").children].filter((b) => !b.hidden).map((b) => b.dataset.panel).join(",");
+  const simpleTabs = [...tabButtons()].filter((b) => !b.hidden).map((b) => b.dataset.panel).join(",");
   const hiddenSecs = document.querySelectorAll("#panels section.sec[hidden]").length;
   $("expert").checked = true; applyMode();
   res.push(`simpleRows=${document.querySelectorAll(".trow.simple").length} simpleCtls=${document.querySelectorAll(".grid > .ctl.simple").length}` +
@@ -1378,11 +1444,12 @@ async function runSelftest() {
   await copyTone();
   res.push(`copyTone=${patch.get("fm.pat.tone[3].tvfCutoffFrequency")} blockEqual=${hex(patch.blocks["tone[3]"]) === hex(patch.blocks["tone[0]"])}`);
   // output assign shortcuts
-  const whole = document.querySelector('#assignrow .ctl[data-path="fm.pat.common.patchOutputAssign"] select');
+  $("diagram").querySelector('[data-edit="outAssign"]').dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 200, clientY: 300 }));
+  const whole = document.querySelector('.edgepop .ctl[data-path="fm.pat.common.patchOutputAssign"] select');
   whole.value = "13"; whole.dispatchEvent(new Event("change"));
-  await wait(50); updateStatus();
-  res.push(`assign=${patch.get("fm.pat.common.patchOutputAssign")} toneAssignActive=${!document.querySelector("#assignrow .toneassign.inactive")}` +
-           ` tabColours=${[...$("tabs").children].map((b) => `${b.dataset.panel}:${b.classList.contains("tab-expert") ? "G" : "B"}`).join(",")}`);
+  await wait(50); updateStatus(); closeEdgeEditor();
+  res.push(`assign=${patch.get("fm.pat.common.patchOutputAssign")} toneAssignLabels=${$("diagram").querySelectorAll('[data-edit="outAssign"]').length}` +
+           ` tabColours=${[...tabButtons()].map((b) => `${b.dataset.panel}:${b.classList.contains("tab-expert") ? "G" : "B"}`).join(",")}`);
   $("expert").checked = false; applyMode();
   res.push(`simpleHidesSystemLog=${tab("system").hidden && tab("log").hidden}`);
 
@@ -1455,6 +1522,36 @@ async function runSelftest() {
   const firstRow = $("changetable").tBodies[0].rows[0];
   res.push(`changeHeads=${heads} noWhere=${noWhere.length} firstRow=${firstRow ? [...firstRow.cells].slice(0, 3).map((c) => c.textContent).join("|") : "-"}`);
   res.push(`monoNote=${!!document.querySelector("#panel-effects .mononote")}`);
+  // tab groups (user 2026-12-08): Advanced (TMT, Matrix) has no simple setting, so its group hides in simple mode
+  const grpShown = () => [...$("tabs").querySelectorAll(".tabgroup")].map((g) => `${g.getAttribute("aria-label") || "?"}:${g.hidden ? 0 : 1}`).join(",");
+  const grpSimple = grpShown();
+  $("expert").checked = true; applyMode();
+  const grpExpert = grpShown();
+  $("expert").checked = false; applyMode();
+  tab("help").click();
+  res.push(`tabGroups=${grpSimple}|${grpExpert} helpTab=${!$("panel-help").hidden && tab("help").classList.contains("active")}`);
+  // Tones "Jump to": every visible button has a visible section; a click scrolls there and marks it
+  tab("tones").click();
+  const jumps = [...document.querySelectorAll(".tonejump button")].filter((b) => !b.hidden);
+  const jumpBad = jumps.filter((b) => $(b.dataset.sec).hidden).length;
+  const target = jumps[Math.floor(jumps.length / 2)];
+  const smooth = window.scrollTo; // headless virtual time doesn't run smooth scrolling: jump instantly to the same spot
+  window.scrollTo = (o) => smooth.call(window, { top: o.top });
+  target.click();
+  window.scrollTo = smooth;
+  await wait(50); markJump();
+  const here = document.querySelector(".tonejump button.here");
+  res.push(`jump=${jumps.length}/${document.querySelectorAll(".tonejump button").length} jumpBad=${jumpBad} jumpMarked=${here === target}(${target.textContent}->${here?.textContent})`);
+  scrollTo(0, 0);
+  // diagram output-assign labels: 1 (sound output) when not TONE, 1 + 4 tones when TONE (13); popover always lists all 5
+  const assignWas = patch.get("fm.pat.common.patchOutputAssign");
+  const nLabels = (v) => { patch.set("fm.pat.common.patchOutputAssign", v); updateStatus(); return $("diagram").querySelectorAll('[data-edit="outAssign"]').length; };
+  const lMfx = nLabels(0), lTone = nLabels(13);
+  $("diagram").querySelector('[data-edit="outAssign"]').dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 200, clientY: 300 }));
+  const popRows = document.querySelectorAll(".edgepop .ctl").length;
+  closeEdgeEditor();
+  nLabels(assignWas);
+  res.push(`assignLabels=${lMfx}/${lTone} assignPopRows=${popRows}`);
   connected = false;
   log(`SELFTEST ${res.join(" ")}`);
 }

@@ -8,7 +8,7 @@ A **web editor for the Roland AX-Synth keytar**, and the reverse-engineering res
 |---|---|
 | **Use it online** (nothing to install) | **https://ottoguy.github.io/ax-synth-tools/**: open in Microsoft Edge or Google Chrome |
 | **Download it** (works offline) | **[AX-Synth-Web-Editor.zip](https://github.com/Ottoguy/ax-synth-tools/releases/latest/download/AX-Synth-Web-Editor.zip)**: unzip, then double-click `Start-AX-Synth-Editor.bat` (Windows) |
-| **How to use it** | [app/README.md](app/README.md), and the *Start here* tab inside the editor |
+| **How to use it** | [app/README.md](app/README.md), and the *?* (Start here) button inside the editor |
 
 You need an AX-Synth connected by USB and Edge or Chrome. **You don't need anything else in this repository**: the editor is only the [`app/`](app/) folder.
 

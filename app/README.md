@@ -26,9 +26,9 @@ The first time, the browser asks whether the page may use your **MIDI devices**:
 
 ## Using it
 
-The **Start here** tab in the editor explains everything in a few minutes. In short:
+The **?** button (*Start here*) at the end of the tabs explains everything in a few minutes. In short:
 
-1. **Start from a sound:** *Read from synth* (the sound playing now), *Load* one of the 256 stored sounds, *Open .a8e* (a sound file) or *New (INIT)*.
+1. **Start from a sound:** *Read* (the sound playing now), *Load* one of the 256 stored sounds, *Open…* (a sound file) or *New* (a blank INIT sound).
 2. **Change it:** every change is heard immediately.
    - *Common*: the whole sound.
    - *Tones 1–4*: the up to four layers, side by side. Waves are picked by category, then wave.

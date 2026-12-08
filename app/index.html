@@ -8,36 +8,23 @@
 </head>
 <body>
   <header>
-    <div class="row">
-      <h1>AX-Synth Web Editor</h1>
-      <span id="status" class="status off">Not connected</span>
-      <button id="connect" class="primary">Connect</button>
-      <button id="read" disabled title="Read the sound currently playing on the synth (its working copy)">Read from synth</button>
-      <label class="modeswitch" title="Simple mode shows the easy settings only. Expert mode shows every parameter of Roland's AX-Synth Editor.">
-        <span class="lbl simple-lbl">Simple</span>
-        <input id="expert" type="checkbox">
-        <span class="track"><span class="knob"></span></span>
-        <span class="lbl expert-lbl">Expert</span>
-      </label>
-    </div>
-    <div class="row sendrow">
-      <button id="send" class="sendbig" disabled>⬆ Send whole sound to synth + check</button>
-      <span class="sendnote">Replaces the sound the synth is <b>playing right now</b> with this one and checks it arrived.
-        Sending never changes your stored sounds.</span>
-      <span class="verify"></span>
-      <label class="check livebox" title="Send every change immediately while you edit"><input id="live" type="checkbox" checked> Send changes live</label>
-    </div>
-    <div class="row toolbar">
+    <!-- row 1: connection, the sound and what to do with it, mode -->
+    <div class="row bar">
+      <h1 title="AX-Synth Web Editor">AX-Synth Editor</h1>
+      <div class="group conn">
+        <span id="status" class="status off">Not connected</span>
+        <button id="connect" class="primary">Connect</button>
+        <button id="read" disabled title="Read the sound currently playing on the synth (its working copy)">Read</button>
+      </div>
       <div class="group">
-        <span class="cap">Sound</span>
         <label class="namefield" title="The sound's name (12 characters)"><input id="name" maxlength="12" size="14" spellcheck="false" aria-label="Sound name"></label>
       </div>
       <div class="group">
         <span class="cap">Start from</span>
         <select id="slot" aria-label="Stored sound to load"></select>
         <button id="loadslot" disabled title="Read this memory slot (read-only) and play it via the synth's working copy">Load</button>
-        <button id="init" title="Roland's INIT PATCH">New (INIT)</button>
-        <label class="file" title="Open a sound file (.a8e)">Open .a8e…<input id="open" type="file" accept=".a8e"></label>
+        <button id="init" title="Start from a blank sound (Roland's INIT PATCH)">New</button>
+        <label class="file" title="Open a sound file (.a8e)">Open…<input id="open" type="file" accept=".a8e"></label>
       </div>
       <div class="group">
         <span class="cap">Keep</span>
@@ -45,7 +32,22 @@
         <button id="store" class="storebtn" disabled title="Store this sound permanently in one of the synth's 256 memory slots (asks first)">Store in synth slot…</button>
       </div>
     </div>
-    <nav id="tabs"></nav>
+    <!-- row 2: tabs, then sending -->
+    <div class="row tabrow">
+      <label class="modeswitch" title="Simple mode shows the easy settings only. Expert mode shows every parameter of Roland's AX-Synth Editor.">
+        <span class="lbl simple-lbl">Simple</span>
+        <input id="expert" type="checkbox">
+        <span class="track"><span class="knob"></span></span>
+        <span class="lbl expert-lbl">Expert</span>
+      </label>
+      <nav id="tabs"></nav>
+      <div class="sendctl">
+        <span class="verify"></span>
+        <label class="check livebox" title="Send every change immediately while you edit"><input id="live" type="checkbox" checked> Send changes live</label>
+        <button id="send" class="sendbig" disabled
+          title="Replaces the sound the synth is playing right now with this one, then reads it back and checks it arrived. Never changes your stored sounds.">Send whole sound + check</button>
+      </div>
+    </div>
   </header>
   <main id="panels"></main>
   <section id="logpanel" hidden>
@@ -57,7 +59,7 @@
     Only <b>Store in synth slot…</b> changes a stored sound, and only after asking. System settings are never changed.
   </footer>
   <dialog id="confirm">
-    <h3 id="confirm-title"></h3>
+    <h2 id="confirm-title"></h2>
     <p id="confirm-text"></p>
     <div class="buttons">
       <button id="confirm-cancel" value="cancel">Cancel</button>
@@ -65,7 +67,7 @@
     </div>
   </dialog>
   <dialog id="storedlg">
-    <h3>Store this sound in a memory slot</h3>
+    <h2>Store this sound in a memory slot</h2>
     <p class="warn">⚠ This <b>permanently replaces</b> the sound in the slot you choose. It's the only thing in this editor that changes your stored sounds.</p>
     <label class="field">Memory slot
       <select id="store-slot"></select>
@@ -87,7 +89,7 @@
   </dialog>
   <template id="helptext">
     <section class="sec help-page">
-      <h2>Getting started</h2>
+      <h2>Start here</h2>
       <p>This page edits the sound of your <b>Roland AX-Synth</b> keytar from the computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor.</p>
 
       <h3>1. Connect</h3>
@@ -101,9 +103,9 @@
 
       <h3>2. Pick a sound to start from</h3>
       <ul>
-        <li><b>Read from synth</b>: loads the sound currently playing on the keytar.</li>
+        <li><b>Read</b> (next to Connect): loads the sound currently playing on the keytar.</li>
         <li><b>Load</b> (under <b>Start from</b>): choose any of the 256 sounds in the list and click <b>Load</b>. This only reads, so your stored sounds stay as they are.</li>
-        <li><b>Open .a8e</b>: a sound file saved from this page. <b>New (INIT)</b>: a plain starting sound.</li>
+        <li><b>Open…</b>: a sound file (.a8e) saved from this page. <b>New</b>: a plain starting sound (INIT).</li>
       </ul>
 
       <h3>3. Change the sound</h3>
@@ -111,6 +113,7 @@
         <li>Move a slider or pick a value: you hear it immediately (untick <b>Send changes live</b> to edit silently).</li>
         <li><b>Common</b>: the whole sound (volume, mono/poly, portamento, bend range, and quick "offset" knobs for brightness, attack and release).</li>
         <li><b>Tones 1–4</b>: a sound has up to four layers ("tones"), shown side by side in four columns. Each has its own waveform, filter and volume.
+            The <b>Jump to</b> row under the tone headers takes you to a section (wave, filter, amp, LFOs, …).
             A wave is picked in two steps: first a category (Piano, Organ, Synth saw, …), then the wave itself; the category alone changes nothing.
             To change several tones at once, tick their column headers (<b>Edit together</b>): a change in a ticked column goes to all ticked columns.</li>
         <li><b>Controllers</b>: what the modulation bar, D-Beam, ribbon and aftertouch knob do in this sound (targets and amounts). Tick <b>show expert targets</b> to list every possible target, not only the everyday ones.</li>
@@ -124,7 +127,7 @@
       <ul>
         <li>A changed setting shows a small <b>↺</b> button: click it to go back to the value you started from.</li>
         <li>The <b>Changes</b> tab lists everything you changed (which tab and section it's on, before and now), with <b>Revert all</b> and a summary at the bottom.</li>
-        <li><b>⬆ Send whole sound to synth + check</b> replaces the sound the synth is playing right now with exactly what you see, then reads it back and shows ✓. Use it whenever you're unsure what the synth has.</li>
+        <li><b>Send whole sound + check</b> (top right) replaces the sound the synth is playing right now with exactly what you see, then reads it back and shows ✓. Use it whenever you're unsure what the synth has.</li>
       </ul>
 
       <h3>5. Keep a sound</h3>

@@ -17,7 +17,7 @@ The editor is the self-contained **`app/`** folder. The repo's front page (READM
    - On GitHub, open the repository → **Settings** → **Pages** → *Build and deployment* → **Source: GitHub Actions**.
    - After the next push, the **Actions** tab runs *Publish web editor*, and the editor is live at **https://ottoguy.github.io/ax-synth-tools/**. Every later push that changes `app/` updates it automatically.
 2. **Download zip**: tell me "make a release vX.Y.Z" (or run `git tag vX.Y.Z` and `git push origin vX.Y.Z`).
-   - Releases so far: **v1.0.0** (2026-09-28, first public version) and **v1.0.1** (2026-09-29: waves and MFX types picked by category, "show expert targets" for the mod bar/aftertouch, clearer Changes table, more effect settings expert-only, Chorus/Delay "mono in, stereo out" note, no question on an MFX type change).
+   - Releases so far: **v1.0.0** (2026-09-28, first public version), **v1.0.1** (2026-09-29: waves and MFX types picked by category, "show expert targets" for the mod bar/aftertouch, clearer Changes table, more effect settings expert-only, Chorus/Delay "mono in, stereo out" note, no question on an MFX type change) and **v1.1.0** (2026-12-08: new look and layout: compact 2-row header, tabs grouped Sound/Advanced/Tools with a ? help button, smaller Effects diagram with the output assigns built in, Tones "Jump to" bar, readable contrast and type sizes; readable values for all effect settings; fixes for effect undo, unplugging the synth, the Windows launcher and more).
    - The *Release downloadable editor* action builds **AX-Synth-Web-Editor.zip**, which contains only the app.
    - It's always available at https://github.com/Ottoguy/ax-synth-tools/releases/latest/download/AX-Synth-Web-Editor.zip.
    - The downloaded version starts with `Start-AX-Synth-Editor.bat` and needs no Python or other install.
@@ -146,9 +146,9 @@ Some reverb parameters (e.g. SRV time or density at minimum) also make it almost
 **Latest layout (reload the page):**
 - **Tones 1–4** are one tab with four columns side by side. Tick column headers (**Edit together**) to change several tones at once; the **ON/OFF** switch in each header turns that tone on or off.
 - The **Effects** tab starts with a **signal-path diagram**: green arrows carry sound; the thicker an arrow, the higher its level or send; dotted arrows are set to 0. Click **MFX**, **Chorus/Delay** or **Reverb** to show only that effect's settings below; click a **Tone** to jump to the Tones tab; click an underlined value (e.g. "send 0", "level 127") to change it right in the diagram.
-- **⬆ Send whole sound to synth + check** is the big green button at the top, and again in the summary at the bottom of **Changes**. It replaces the sound the synth is playing right now (never your stored sounds) and confirms with ✓.
+- **Send whole sound + check** is the green button at the top right (next to *Send changes live*), and again in the summary at the bottom of **Changes**. It replaces the sound the synth is playing right now (never your stored sounds) and confirms with ✓.
 - Simple settings are beige; expert-only settings are leaf green. Tabs follow the same colours: beige tabs exist in Simple mode, green tabs are Expert-only.
-- **Where the tones go** (Effects tab, under the diagram): OUTPUT ASSIGN for the whole sound and for each tone (also via the underlined "output assign" in the diagram).
+- **Where the tones go** (Effects tab, in the diagram): click the underlined *sound output: …* (top left) or a tone's *→ MFX / L+R / L / R* to change OUTPUT ASSIGN for the whole sound or each tone.
 - **Controllers** tab (also in Simple mode): what the **modulation bar** (targets, amounts, and MFX control if used), the **D-Beam** (its CC and range from the synth, read-only, plus what that CC does in the sound), the **ribbon** (bend range) and the **aftertouch knob** do in this sound. These are shortcuts to the same settings as on the Matrix and Common tabs.
 - **Copy a tone** (Tones tab, under Edit together): copies every setting of one tone to another (including its key/velocity range; the target's ON/OFF stays). The **Simple / Expert** switch is at the top right; System and MIDI log appear in Expert mode only.
 - Anything that replaces the sound you're editing (Load, New, Open, Read, Revert all, changing an effect type) asks "are you sure?" first.
@@ -159,7 +159,7 @@ Some reverb parameters (e.g. SRV time or density at minimum) also make it almost
   - **First time: please test it on a slot you don't need**, then switch the synth off and on and use *Load stored sound* on that slot. That confirms the write survives power-off (it's never been tested on this synth). Tell me the result, and if something's off, save the MIDI log to `captures/web/store-log.txt`.
 
 **Earlier additions:**
-- A **Start here** tab with a short how-to (it opens by itself the first time).
+- A **?** button (*Start here*) at the end of the tabs with a short how-to (it opens by itself the first time).
 - **Simple / Expert mode** (the switch at the top right). Simple mode shows only the easy settings you picked; Expert shows everything, with the easy ones marked by a blue edge. Levels and sends always look like green faders.
 - A small **↺** next to every setting you changed: back to the value from the last Read / Load / Open.
 - Filter types and other choices are explained in words (e.g. "LPF (low pass): reduces all frequencies above the cutoff…").
@@ -185,8 +185,8 @@ There's now a **web editor** with every sound parameter of Roland's AX-Synth Edi
 3. Click **Connect**. The first time, Edge asks whether the site may use MIDI devices / control them: click **Allow**. The status turns green: "Connected: Roland AX-Synth".
 
 **First use (done):**
-- [ ] On the synth, select **LEAD GUITAR 1** (SearingGtr 1). Click **Read from synth**: the name field should say "SearingGtr 1" and the controls show its values. The **System (read-only)** tab shows your system settings.
-- [ ] **Open .a8e** → `patches/guitar01.a8e`. It's sent to the synth automatically and read back. Next to the buttons you should see **"✓ sent and verified"**. That's the first write of our own bytes, checked byte for byte.
+- [ ] On the synth, select **LEAD GUITAR 1** (SearingGtr 1). Click **Read** (next to Connect): the name field should say "SearingGtr 1" and the controls show its values. The **System** tab (Expert mode) shows your system settings.
+- [ ] **Open…** → `patches/guitar01.a8e`. It's sent to the synth automatically and read back. Next to the buttons you should see **"✓ sent and verified"**. That's the first write of our own bytes, checked byte for byte.
 - [ ] Listen, and note in `captures/first-write/notes.md`:
   - Does it sound different from the factory SearingGtr 1? More like a metal lead guitar?
   - Soft notes (velocity below ~70): does an extra high pure tone appear?
@@ -201,7 +201,7 @@ There's now a **web editor** with every sound parameter of Roland's AX-Synth Edi
 
 **Other things it can do:**
 - **Load stored sound** reads one of your 256 memory slots (read-only) and plays it via the working copy, so you can edit it.
-- **New (INIT)** loads Roland's blank patch.
+- **New** loads Roland's blank patch (INIT).
 - **Save .a8e** saves the current patch as a Roland Editor file.
 
 To *keep* a sound in one of the synth's memory slots, save the `.a8e`, open it in Roland's Editor and use its WRITE, as before. The web editor deliberately can't store sounds (see step 5, question 7).
