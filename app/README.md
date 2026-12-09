@@ -1,6 +1,6 @@
 # AX-Synth Web Editor
 
-Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor, a **Simple mode** with just the easy settings, a signal-path diagram for the effects, undo for everything, and sending/storing sounds to the synth.
+Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor, a **Simple mode** with just the easy settings, a signal-path diagram for the effects, undo for everything, sending/storing sounds to the synth, and a light or dark look (the Dark/Light button at the top right).
 
 ## What you need
 

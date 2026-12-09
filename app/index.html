@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>AX-Synth Web Editor</title>
   <link rel="stylesheet" href="style.css">
+  <!-- apply the chosen Light/Dark theme before the page draws (no white flash) -->
+  <script>try { if (localStorage.getItem("axsynth.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
 </head>
 <body>
   <header>
@@ -42,6 +45,7 @@
       </label>
       <nav id="tabs"></nav>
       <div class="sendctl">
+        <button id="theme" class="themebtn" type="button" title="Switch between the light and the dark look">Dark</button>
         <span class="verify"></span>
         <label class="check livebox" title="Send every change immediately while you edit"><input id="live" type="checkbox" checked> Send changes live</label>
         <button id="send" class="sendbig" disabled
@@ -118,9 +122,10 @@
             To change several tones at once, tick their column headers (<b>Edit together</b>): a change in a ticked column goes to all ticked columns.</li>
         <li><b>Controllers</b>: what the modulation bar, D-Beam, ribbon and aftertouch knob do in this sound (targets and amounts). Tick <b>show expert targets</b> to list every possible target, not only the everyday ones.</li>
         <li><b>Effects</b>: one multi-effect (MFX), a chorus/delay and a reverb. The diagram at the top shows how the sound flows through them;
-            solid black arrows carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
+            arrows in the text colour carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
         <li>Hover over a setting's name to see what it does. A small dot before a name marks levels and sends (how loud something is, or how much goes to the chorus/reverb).</li>
-        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings (on white). Expert adds every other setting (on grey).</li>
+        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings (on the lighter fields). Expert adds every other setting (on the darker fields).</li>
+        <li><b>Dark / Light</b> (the button at the top right): switches between the light and the dark look. The editor remembers your choice.</li>
       </ul>
 
       <h3>4. Undo, and make sure the synth has it</h3>

@@ -626,7 +626,7 @@ function effectsIntro() {
   box.innerHTML = `<h2>Signal path</h2>
     <p class="help">Click <b>MFX</b>, <b>Chorus/Delay</b> or <b>Reverb</b> to show its settings below; click a <b>Tone</b> to go to the Tones tab;
       click an <u>underlined value</u> to change it right here, including where the tones go (<u>sound output</u>, and each tone's
-      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; solid black = sound flows.</p>
+      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; solid, in the text colour = sound flows.</p>
     <div id="diagram"></div>
     <ul class="routing" id="routing"></ul>
     <p class="help">One MFX, one chorus and one reverb per sound. A second modulation effect: use the tones' LFOs
@@ -1350,6 +1350,14 @@ for (const t of model.factory) $("slot").add(new Option(`${t.slot}  ${t.name}  (
 try { $("expert").checked = localStorage.getItem("axsynth.expert") === "1"; } catch { /* storage unavailable */ }
 if (new URLSearchParams(location.search).has("expert")) $("expert").checked = true;
 $("expert").onchange = applyMode;
+// Light / Dark look (user request 2026-12-09): stored per browser; index.html applies it before first paint
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme").textContent = dark ? "Light" : "Dark";
+  try { localStorage.setItem("axsynth.theme", dark ? "dark" : "light"); } catch { /* storage unavailable */ }
+}
+setTheme(document.documentElement.dataset.theme === "dark");
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme !== "dark");
 renderPanels();
 renderEffects();
 refresh();
@@ -1597,6 +1605,12 @@ async function runSelftest() {
   closeEdgeEditor();
   nLabels(assignWas);
   res.push(`assignLabels=${lMfx}/${lTone} assignPopRows=${popRows}`);
+  // light / dark switch: flips the theme and the button, and back
+  const th0 = document.documentElement.dataset.theme;
+  $("theme").click();
+  const th1 = `${document.documentElement.dataset.theme}/${$("theme").textContent}`;
+  $("theme").click();
+  res.push(`theme=${th0}->${th1}->${document.documentElement.dataset.theme}`);
   connected = false;
   log(`SELFTEST ${res.join(" ")}`);
 }

@@ -139,7 +139,9 @@ components:
 
 **Creative North Star: "The Live Specimen"**
 
-The editor is a variable-font specimen sheet that happens to play a synthesizer. Every setting is a live axis: drag it and the hairline fills with orange, the numeral beside it gains weight, a poster-size readout shows the same value, and the keytar sounds different, all at once. The page is paper and ink, not a dark plugin panel; it reads like a printed parameter sheet in normal room light, next to an instrument.
+The editor is a variable-font specimen sheet that happens to play a synthesizer. Every setting is a live axis: drag it and the hairline fills with orange, the numeral beside it gains weight, a poster-size readout shows the same value, and the keytar sounds different, all at once. The page is paper and ink by default, not a dark plugin panel; it reads like a printed parameter sheet in normal room light, next to an instrument.
+
+**Optional dark theme** (user request 2026-12-09): a Dark/Light button swaps the colour tokens (`:root[data-theme="dark"]` at the end of style.css; choice kept in localStorage `axsynth.theme`). Light stays the default and the reference; dark keeps the same rules: one orange for live states, Simple raised on lighter fields with a border, Expert recessed on a tint.
 
 Density is high and deliberate: about 1,840 parameters live in tabs, grids and four side-by-side tone columns, so the system stays quiet (hairlines, small tracked captions, system sans labels) and saves its voice for the value. One foundry orange owns everything that is live or changed; ink owns structure and the current selection; a warm grey tint marks Expert-only settings so Simple and Expert stay distinguishable in both modes (a binding product commitment).
 
@@ -277,7 +279,7 @@ Paper, 1px ink border, 2px corners, pop shadow, 22px 26px padding, right-aligned
 - **Do** give every focusable control the ink outline plus orange halo.
 
 ### Don't:
-- **Don't** turn the editor into a dark plugin panel; it is paper and ink.
+- **Don't** turn the editor into a dark plugin panel; it is paper and ink (the optional dark theme keeps the same structure, only the tokens change).
 - **Don't** bring back the old beige and leaf-green look, or any second accent colour.
 - **Don't** put orange text on paper at #ff4f00; it fails contrast.
 - **Don't** add shadows to anything that does not float over content.

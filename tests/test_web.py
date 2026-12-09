@@ -192,6 +192,19 @@ class WebModel(unittest.TestCase):
             block = next(b for b in MODEL["blocks"] if b["name"] == e["block"])
             self.assertEqual(sysex.TEMPORARY_PATCH + block["offset"] + e["offset"], addr_to_int(P[path].address), path)
 
+    def test_dark_theme_wiring(self):
+        """Optional dark look (user request 2026-12-09): index.html's head script, app.js setTheme
+        and style.css agree on the storage key and the data-theme value, and the button exists."""
+        html = (ROOT / "app/index.html").read_text(encoding="utf-8")
+        js = (ROOT / "app/app.js").read_text(encoding="utf-8")
+        css = (ROOT / "app/style.css").read_text(encoding="utf-8")
+        head = html.split("</head>")[0]
+        self.assertIn('localStorage.getItem("axsynth.theme") === "dark"', head)
+        self.assertIn('dataset.theme = "dark"', head)
+        self.assertIn('<button id="theme"', html)
+        self.assertIn('localStorage.setItem("axsynth.theme"', js)
+        self.assertIn(':root[data-theme="dark"]', css)
+
 
 @unittest.skipUnless(NODE, "node not installed")
 class WebCodec(unittest.TestCase):
