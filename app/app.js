@@ -681,6 +681,11 @@ function markJump() {
 
 function toneTable(title, help, tone0Paths) {
   const sec = section(title, help, "tonegrid");
+  // the label column holds only heading + button (user 2026-12-12): the description opens from a "?"
+  if (help) {
+    sec.querySelector("p.help").hidden = true;
+    sec.querySelector("h2").append(" ", helpButton(null, `${title}\n\n${help}`, () => ({ title, aka: sec.querySelector("h2 .aka")?.textContent, lead: help })));
+  }
   const grid = sec.querySelector(".tonegrid");
   for (const path0 of tone0Paths) {
     const p = model.params[path0];
@@ -862,11 +867,12 @@ addEventListener("mousedown", (e) => { if (edgePop && !edgePop.el.contains(e.tar
 // "?" next to a setting's name (user 2026-12-12): the tooltip text as a heading, then
 // whatever the knowledge base has on it (model.explain, built by build_web_model.py):
 // value explanations, Roland's concept pages, sound-design tips and Synth Secrets examples.
-function helpButton(path, tip = `${model.params[path].label}\n\n${model.params[path].help}`) {
+// info (a section's "?"): () => ({ title, aka, lead }) instead of a setting
+function helpButton(path, tip = `${model.params[path].label}\n\n${model.params[path].help}`, info = null) {
   const b = Object.assign(document.createElement("button"), { type: "button", className: "qbtn" });
-  b.setAttribute("aria-label", `Help: ${labelOf(model.params[path])}`);
+  b.setAttribute("aria-label", `Help: ${info ? info().title : labelOf(model.params[path])}`);
   b.title = tip; // the hover tooltip lives on the "?" (user 2026-12-12), not on the name
-  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggleHelp(path, b); };
+  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggleHelp(path, b, info); };
   return b;
 }
 let helpOpen = null; // { el, button }
@@ -877,11 +883,12 @@ function closeHelp() {
   if (helpOpen.button.isConnected) helpOpen.button.focus({ preventScroll: true });
   helpOpen = null;
 }
-function toggleHelp(path, button) {
+function toggleHelp(path, button, info) {
   const same = helpOpen?.button === button;
   closeHelp();
   if (same) return;
-  const p = model.params[path], x = model.explain.kb[p.kb] || {}, ex = model.explain;
+  const i = info?.();
+  const p = i ? { short: i.title, label: i.aka, help: i.lead } : model.params[path], x = model.explain.kb[p.kb] || {}, ex = model.explain;
   const el = Object.assign(document.createElement("div"), { className: "helppanel", tabIndex: -1 });
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", `Help: ${labelOf(p)}`);

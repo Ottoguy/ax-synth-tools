@@ -7,7 +7,7 @@
   src: url("fonts/archivo-latin-var.woff2") format("woff2");
 }
 :root {
-  --stripe: rgba(13, 13, 13, .035);
+  --stripe: rgba(13, 13, 13, .07); --labband: rgba(13, 13, 13, .12);
   --paper: #fafaf8; --white: #ffffff; --tint: #ebeae5; --rule: #d8d8d6; --edge: #8a8984;
   --ink: #0d0d0d; --muted: #57564f;
   --accent: #ff4f00;      /* live state: fills, thumbs, marks (never as text on paper) */
@@ -180,8 +180,22 @@ button.xbtn[aria-expanded="true"] { background: none; }
 button.xbtn[aria-expanded="true"]::before { content: "−"; }
 
 /* ---------------------------------------------------------------- tones side by side */
-.colheader, .trow { display: grid; grid-template-columns: 200px repeat(4, minmax(0, 1fr)); gap: 6px 10px; align-items: stretch; }
-.colheader { position: sticky; top: var(--hdr, 150px); z-index: 2; background: var(--paper); border-bottom: 1px solid var(--ink);
+.colheader, .trow { display: grid; grid-template-columns: var(--lab) repeat(4, minmax(0, 1fr)); gap: 6px var(--cg); align-items: stretch; }
+/* tone columns 2 and 4 sit on a shaded band (user 2026-12-12), drawn from the same geometry as the grid:
+   column k starts at --lab + --cg + k·(w + --cg); each band reaches half a gap past its column */
+:root { --lab: 200px; --cg: 18px;
+  --band-w: calc((100% - var(--lab) - 4 * var(--cg)) / 4);
+  --bands: linear-gradient(to right,
+    var(--labband) calc(var(--lab) + .5 * var(--cg)), transparent 0,
+    transparent calc(var(--lab) + var(--band-w) + 1.5 * var(--cg)), var(--stripe) 0,
+    var(--stripe) calc(var(--lab) + 2 * var(--band-w) + 2.5 * var(--cg)), transparent 0,
+    transparent calc(var(--lab) + 3 * var(--band-w) + 3.5 * var(--cg)), var(--stripe) 0); }
+section.sec:has(> .tonegrid) { background-image: var(--bands); }   /* bands run through heading and rows; the ink rule between sections breaks them */
+/* the label column is a column of its own (user 2026-12-12): heading, description and button stay inside it */
+section.sec:has(> .tonegrid) > :is(h2, p.help, button.xbtn) { max-width: calc(var(--lab) - 20px); margin-left: 10px; }
+section.sec:has(> .tonegrid) > h2 .aka { display: block; margin: 2px 0 0; }
+.trow .rowlabel, .colheader > .rowlabel { padding-left: 10px; }
+.colheader { position: sticky; top: var(--hdr, 150px); z-index: 2; background: var(--bands), var(--paper); border-bottom: 1px solid var(--ink);
   padding: 12px 0 10px; margin-bottom: 4px; }
 .colheader .hint { color: var(--muted); font-size: var(--fs-xs); font-weight: normal; }
 .colheader .rowlabel b { font: 650 15px var(--display); }
@@ -195,11 +209,9 @@ body.sel0 .col0, body.sel1 .col1, body.sel2 .col2, body.sel3 .col3 { outline: 2p
 button.tonestate { font-size: 12px; font-weight: 700; letter-spacing: .08em; min-width: 56px; min-height: 28px; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
 button.tonestate.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 button.tonestate.off { background: var(--white); color: var(--muted); border-color: var(--edge); }
-.tonegrid { display: grid; gap: 4px; }
+.tonegrid { display: grid; gap: 6px; }
 .trow .rowlabel { align-self: center; line-height: 1.25; padding-right: 6px; }
 .ctl.cell { grid-template-columns: 1fr 48px 24px; padding: 3px 6px 3px 8px; }
-/* every other tone column a shade darker, so the four columns read as columns (user 2026-12-12) */
-.ctl.cell.col1, .ctl.cell.col3 { background-image: linear-gradient(var(--stripe), var(--stripe)); }
 .ctl.cell select { text-overflow: ellipsis; }
 .ctl.cell.wide { grid-template-columns: 1fr 24px; }
 
@@ -347,7 +359,7 @@ button.golink:hover { text-decoration-color: var(--ink); }
 :is(body.off0 .cell.col0, body.off1 .cell.col1, body.off2 .cell.col2, body.off3 .cell.col3):not(:hover, :focus-within) input[type=range] { opacity: .4; }
 
 @media (max-width: 900px) {
-  .colheader, .trow { grid-template-columns: 120px repeat(4, minmax(0, 1fr)); }
+  :root { --lab: 150px; }
 }
 
 /* controllers tab */
@@ -382,7 +394,7 @@ button.golink:hover { text-decoration-color: var(--ink); }
 .mononote { margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--white); font-size: 13.5px; line-height: 1.5; max-width: 100ch; }
 
 /* Tones: jump bar inside the sticky column header */
-.tonejump { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 10px; }
+.tonejump { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 16px 0 10px; margin: -6px 0 -10px; background: var(--paper); } /* covers the column bands */
 .tonejump .cap { margin-right: 8px; }
 .tonejump button { min-height: 26px; padding: 2px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; border-color: var(--rule); }
 .tonejump button.here { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -423,7 +435,8 @@ nav button.warn::after { display: inline-block; margin: 0 0 -2px 6px; background
   .ctl.cell.wide, .ctl.cell.wide.pair { grid-template-columns: minmax(0, 1fr) auto; }
   .ctl.cell.wide button.reset[hidden] { display: none; }
   .ctl.cell.wide:not(.changed) { column-gap: 0; }  /* the lists get the reset column's room until a change needs it */
-  .colheader, .trow { grid-template-columns: 110px repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
+  :root { --lab: 150px; --cg: 6px; }
+  .colheader, .trow { row-gap: 4px; }
 }
 
 /* check results: drawn check / cross before the message */
@@ -438,7 +451,7 @@ nav button.warn::after { display: inline-block; margin: 0 0 -2px 6px; background
 :root[data-theme="dark"] {
   --paper: #121211; --white: #2a2a27; --tint: #20201d; --rule: #3a3a36; --edge: #7a7973;
   --simple-edge: #55554e;
-  --stripe: rgba(255, 255, 255, .06);
+  --stripe: rgba(255, 255, 255, .07); --labband: rgba(255, 255, 255, .12);
   --ink: #ecebe6; --muted: #a6a59d;
   --accent-ink: #ff7a3d; --ok-ink: #5fcf8c; --bad-ink: #ff6f61;
   --flow: #ecebe6; --idle: #6e6d67; --on-ink: #121211;
