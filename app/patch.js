@@ -122,7 +122,7 @@ export class Patch {
 
   // Selecting a wave also sets the wave group to the internal PCM group
   // (type 1, ID 23): every active tone of all 256 factory patches uses it
-  // (captures/backup), and the Editor manual says only INT exists.
+  // (captures/backup), and MI p.13 names INT as the only type.
   setWave(path, number) {
     const changes = [this.set(path, number)];
     const tone = path.match(/^fm\.pat\.tone\[(\d)\]/)[1];
@@ -219,7 +219,8 @@ export function signalPath(patch) {
     mfx: { type: patch.effectType("mfx"), name: name("mfx"), out: g("fm.pat.mfx.mfxDrySendLevel"),
            cho: g("fm.pat.mfx.mfxChorusSendLevel"), rev: g("fm.pat.mfx.mfxReverbSendLevel") },
     chorus: { type: patch.effectType("chorus"), name: name("chorus"), level: g("fm.pat.cho.chorusLevel"),
-              toMain: g("fm.pat.cho.chorusOutputSelect") <= 1, toReverb: g("fm.pat.cho.chorusOutputSelect") >= 1 },
+              // CHORUS OUTPUT SELECT raw 0 MAIN, 1 REV, 2 MAIN+REV (MIDI Implementation; Script.xml chorusOutputSelectTable)
+              toMain: g("fm.pat.cho.chorusOutputSelect") !== 1, toReverb: g("fm.pat.cho.chorusOutputSelect") >= 1 },
     reverb: { type: patch.effectType("reverb"), name: name("reverb"), level: g("fm.pat.rev.reverbLevel") },
   };
 }
@@ -264,7 +265,7 @@ export function routing(patch, setup = null) {
   const rev = patch.effectType("reverb");
   const revFeeds = active.filter((t) => send(t, "Reverb") > 0).map((t) => `Tone ${t + 1}`);
   if (anyVia && g("fm.pat.mfx.mfxReverbSendLevel") > 0) revFeeds.push("MFX REVERB SEND");
-  const choSel = g("fm.pat.cho.chorusOutputSelect"); // MAIN, MAIN+REV, REV
+  const choSel = g("fm.pat.cho.chorusOutputSelect"); // raw 0 MAIN, 1 REV, 2 MAIN+REV
   if (choAudible && choSel >= 1) revFeeds.push("the chorus (CHORUS OUTPUT SELECT)");
   if (rev === 0) out.push({ level: "info", unit: "reverb", text: "Reverb is OFF.", offFed: revFeeds.length > 0 });
   else if (g("fm.pat.rev.reverbLevel") === 0) add("warn", "reverb", `Reverb ${typeName("reverb")} is inaudible: REVERB LEVEL is 0.`);

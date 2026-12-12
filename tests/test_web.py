@@ -3,6 +3,7 @@ the Python library, which the other tests tie to Roland's own bytes
 (exports, live edits, synth replies). Runs app modules in Node; skipped if
 Node isn't installed. No MIDI involved."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,59 @@ class WebModel(unittest.TestCase):
                 continue
             self.assertTrue(e["label"], path)
             self.assertTrue(path in placed or path in members, path)
+
+    def test_help_panels(self):
+        """'?' help (user 2026-12-12): per KB id, Roland concepts [D], sound-design tips and
+        Synth Secrets examples; a simple setting has nothing beyond its explanation."""
+        ex = MODEL["explain"]
+        self.assertLessEqual({p["kb"] for p in MODEL["params"].values() if p.get("kb")}, set(ex["kb"]))
+        fxm = ex["kb"]["tone.fxm_depth"]
+        self.assertIn("wave.fxm", fxm["concepts"])
+        self.assertIn("fm.fxm_explained", [t[0] for t in fxm["tips"]])
+        self.assertTrue(fxm["examples"])
+        lvl = ex["kb"]["common.level"]
+        self.assertEqual((lvl["concepts"], lvl["tips"], lvl["examples"]), ([], [], []))
+        for v in ex["kb"].values():
+            for c in v["concepts"]:
+                self.assertIn(c, ex["concepts"])
+            for pid, _ in v["tips"]:
+                self.assertIn(pid, ex["principles"])
+            for part, text in v["examples"]:
+                self.assertNotRegex(text, r"\bSS\d+|Synth Secrets")   # no article references in the help (user 2026-12-12)
+                self.assertNotIn("`", text)            # KB ids replaced by on-screen labels
+                self.assertNotRegex(text, r"\[(I|F|D|3P)\b")   # evidence tags dropped
+
+    def test_help_examples_read_alone(self):
+        """'?' help examples (user 2026-12-12) are shown on their own, so each must make
+        sense alone: no research pointers (knowledge.md, *.toml) or KB/concept/principle
+        ids such as '(structure.ring_modulator)', no bullet that ends in ':' (its sub-bullets
+        are dropped), and no two different settings rendered as the same on-screen label
+        side by side ('Time Keyfollow, Time Keyfollow, Time Keyfollow' from digest 07)."""
+        kb = json.loads((ROOT / "knowledge" / "knowledge.json").read_text(encoding="utf-8"))
+        ids = ({c["id"] for c in kb["concepts"]} | {p["id"] for p in kb["params"]}
+               | {p["id"] for p in kb["sound_design"]["principles"]})
+        bad = set()
+        for v in MODEL["explain"]["kb"].values():
+            for part, text in v["examples"]:
+                if (re.search(r"knowledge\.md|\.toml\b", text) or text.rstrip().endswith(":")
+                        or any(re.search(r"(?<![\w.])" + re.escape(i) + r"(?!\w)", text) for i in ids)
+                        or re.search(r"\b([A-Z][A-Za-z0-9 ]{3,}?)( \+)?(, |/| and )\1(?= \+|[,.)]| and| \(|$)", text)):
+                    bad.add(f"part {part}: {text[:70]}")
+        self.maxDiff = None
+        self.assertEqual(sorted(bad), [])
+
+    def test_fixed_and_ignored_values_are_hidden(self):
+        """Not shown (user 2026-12-12), still stored and sent unchanged: Wave Group Type/ID (MI p.13 [D];
+        every switched-on tone in the user's backup uses INT / 23 [F]) and the MFX/chorus/reverb output
+        assigns (one real value 'A', ignored on reception per the MIDI Implementation [D])."""
+        hidden = {k for k, p in MODEL["params"].items() if p["hidden"] and p.get("kb")}
+        self.assertEqual(hidden, {f"fm.pat.tone[{t}].{n}" for t in range(4) for n in ("waveGroupID", "waveGroupType")}
+                         | {"fm.pat.mfx.mfxOutputAssign", "fm.pat.cho.chorusOutputAssign", "fm.pat.rev.reverbOutputAssign"})
+        placed = {p for pan in MODEL["panels"] for s in pan["sections"] for p in s["params"]}
+        self.assertFalse(hidden & placed)
+        gt = MODEL["params"]["fm.pat.tone[0].waveGroupType"]
+        self.assertEqual((gt["enum"], gt["default"]), (["---", "INT", "---", "---"], 1))
+        self.assertEqual(MODEL["params"]["fm.pat.tone[0].waveGroupID"]["default"], 23)
 
     def test_every_section_param_is_placed_once(self):
         """No panel section repeats a setting placed elsewhere (common.play/voices are
@@ -83,7 +137,8 @@ class WebModel(unittest.TestCase):
         short = lambda p: P2[p].get("short", P2[p]["label"])
         self.assertEqual(short("fm.pat.common.legatoSwitch"), "LEGATO Switch")
         self.assertEqual(short("fm.pat.tone[0].toneReceiveHold-1"), "Receive Hold-1")
-        self.assertEqual(short("fm.pat.tone[2].tvfEnvTime3"), "Time 3")
+        self.assertEqual(short("fm.pat.tone[2].tvfEnvTime3"), "Time 3 (decay)")   # ADSR names, Editor manual p.7 (user 2026-12-12)
+        self.assertEqual(short("fm.pat.tone[2].tvfEnvTime2"), "Time 2")
         self.assertEqual(short("fm.pat.tone[0].tvfCutoffVelocitySens"), "Cutoff Velocity Sens")
         self.assertEqual(short("fm.pat.tone[0].tvfEnvVelocitySens"), "Velocity Sens")
         self.assertEqual(short("fm.pat.tone[1].toneControl2Switch3"), "Matrix control 2 · destination 3")
@@ -113,34 +168,40 @@ class WebModel(unittest.TestCase):
         self.assertTrue(fx["fx.chorus"]["title"].startswith("Chorus/Delay"))
 
     def test_editor_manual_value_lists_become_labels(self):
-        self.assertEqual(MODEL["params"]["fm.pat.cho.chorusOutputSelect"]["enum"], ["MAIN", "MAIN+REV", "REV"])
+        cos = MODEL["params"]["fm.pat.cho.chorusOutputSelect"]   # manual order; raw values per the MIDI Implementation
+        self.assertEqual((cos["enum"], cos["enumValues"]), (["MAIN", "MAIN+REV", "REV"], [0, 2, 1]))
         self.assertEqual(MODEL["params"]["fm.pat.common.monoPoly"]["enum"], ["MONO", "POLY"])   # forum 'mono' patch stores 0
 
     def test_simple_mode_is_the_users_selection(self):
         P2 = MODEL["params"]
         tone0 = sorted(p.split(".", 3)[-1] for p, e in P2.items() if e["simple"] and p.startswith("fm.pat.tone[0]."))
         self.assertEqual(tone0, sorted([
-            "toneLevel", "tonePan", "toneCoarseTune", "toneFineTune", "toneRandomPitchDepth", "waveNumberL", "waveNumberR",
-            "toneDelayMode", "toneDelayTime", "tvfFilterType", "tvfCutoffFrequency", "toneOutputAssign", "toneDrySendLevel",
-            "toneChorusSendLevelMFX", "toneReverbSendLevelMFX", "toneChorusSendLevelNonMFX", "toneReverbSendLevelNonMFX"]))
+            "toneLevel", "tonePan", "toneCoarseTune", "toneFineTune", "waveNumberL", "waveNumberR",
+            "toneDelayMode", "toneDelayTime", "tvfFilterType", "tvfCutoffFrequency", "toneDrySendLevel",
+            "toneChorusSendLevelMFX", "toneReverbSendLevelMFX",
+            # user 2026-12-12: resonance, filter env depth, amp velocity, the ADSR of both envelopes (T1/T3/L3/T4), LFO basics
+            "tvfResonance", "tvfEnvDepth", "tvaLevelVelocitySens",
+            "tvfEnvTime1", "tvfEnvTime3", "tvfEnvTime4", "tvfEnvLevel3", "tvaEnvTime1", "tvaEnvTime3", "tvaEnvTime4", "tvaEnvLevel3",
+            *(f"{n}[{i}]" for n in ("lfoWaveForm", "lfoRate", "lfoPitchDepth", "lfoTvfDepth", "lfoTvaDepth", "lfoPanDepth") for i in (0, 1))]))
         common_tab = [p for pan in MODEL["panels"] if pan["id"] == "common" for s in pan["sections"] for p in s["params"]]
-        expert_common = {"fm.pat.common.patchCategory", "fm.pat.common.patchPriority", "fm.pat.common.patchOutputAssign"}  # user 2026-12-11
+        expert_common = {"fm.pat.common.patchCategory", "fm.pat.common.patchPriority", "fm.pat.common.patchOutputAssign",  # user 2026-12-11
+                         "fm.pat.common.portamentoType", "fm.pat.common.portamentoStart", "fm.pat.common.stretchTuneDepth"}  # user 2026-12-12
         self.assertEqual({p for p in common_tab if not P2[p]["simple"]}, expert_common)   # the rest of the Common tab is simple
         matrix_tab = [p for pan in MODEL["panels"] if pan["id"] == "matrix" for s in pan["sections"] for p in s["params"]]
         self.assertFalse(any(P2[p]["simple"] for p in matrix_tab))
         self.assertFalse(any(P2[p]["simple"] for p in P2 if "mfxControl" in p))      # MFX control: expert only
-        self.assertFalse(P2["fm.pat.mfx.mfxOutputAssign"]["simple"])                  # user: expert only
         self.assertTrue(P2["fm.pat.mfx.equalizer-loGain"]["simple"] and P2["fm.pat.rev.srvHall-tm"]["simple"])
         self.assertTrue(all(P2[f"fm.pat.tone[0].{n}"]["level"] for n in ("toneDrySendLevel", "toneReverbSendLevelMFX", "toneLevel")))
-        # user 2026-09-29: effect settings not in the manual, or shown as raw numbers > 32000, are expert-only
-        import build_web_model
-        members = [e for e in P2.values() if e["union"] and e["union"][1] > 0]
-        self.assertFalse([e for e in members if e["simple"] and (e.get("schemaOnly") or build_web_model.shown_max(e) > 32000)])
-        # (shown_max can no longer exceed 32000: the formerly raw-valued ones now have labels or an offset)
-        self.assertFalse([p for p, e in P2.items() if e["simple"] and e.get("enumSource") == "knowledge" and e["range"][1] > 32000])
-        self.assertEqual(sum(1 for e in members if not e["simple"]), 261)
-        self.assertFalse(P2["fm.pat.mfx.equalizer-loFreq"]["simple"])        # raw 32768/32769 on screen
-        self.assertFalse(P2["fm.pat.mfx.superFilter-rateNote"]["simple"])    # tempo-sync, not in the manual
+        # user 2026-12-12: documented effect settings are simple except technical switches; the
+        # undocumented tempo-sync variants are hidden (not in any type's list) but still sent unchanged
+        members = [(p, e) for p, e in P2.items() if e["union"] and e["union"][1] > 0]
+        listed = {p for k in MODEL["effects"].values() for t in k["types"] for p in t["params"]}
+        self.assertTrue(all(e["hidden"] and p not in listed for p, e in members if e.get("schemaOnly")))
+        self.assertEqual(sorted({e["label"] for p, e in members if not e["simple"] and not e["hidden"]}),
+                         ["Feedback Mode", "Input Sync Sw", "Mic Setting", "Output Mode", "Phase", "Phase Left", "Phase Right", "Polarity"])
+        self.assertTrue(P2["fm.pat.mfx.equalizer-loFreq"]["simple"] and P2["fm.pat.mfx.chorus-phs"]["simple"])   # degrees: simple
+        self.assertFalse(P2["fm.pat.mfx.longDelay-phs"]["simple"])                                          # NORMAL/INVERSE
+        self.assertTrue(P2["fm.pat.mfx.superFilter-rateNote"]["hidden"])     # tempo-sync, not in the manual
         for k, fx in MODEL["effects"].items():                                # every type keeps simple settings
             for t in fx["types"]:
                 self.assertTrue(not t["params"] or any(P2[p]["simple"] for p in t["params"]), (k, t["number"]))
@@ -274,6 +335,39 @@ class WebModel(unittest.TestCase):
         self.assertIn('<button id="theme"', html)
         self.assertIn('localStorage.setItem("axsynth.theme"', js)
         self.assertIn(':root[data-theme="dark"]', css)
+
+    def test_per_section_expert_wiring(self):
+        """'Show expert settings' per section (user 2026-12-12) replaced the global
+        Simple/Expert switch: nothing may still use the removed #expert box or the
+        body.simple/body.expert classes, and the CSS hides non-simple rows only in
+        sections without .xopen."""
+        html = (ROOT / "app/index.html").read_text(encoding="utf-8")
+        js = (ROOT / "app/app.js").read_text(encoding="utf-8")
+        css = (ROOT / "app/style.css").read_text(encoding="utf-8")
+        self.assertNotIn('id="expert"', html)
+        self.assertNotRegex(js, r'\$\("expert"\)|getElementById\("expert"\)|classList\.toggle\("(simple|expert)"')
+        self.assertNotRegex(css, r"body\.(simple|expert)\b|\.modeswitch")
+        self.assertIn(".sec:not(.xopen) .grid > .ctl:not(.simple)", css)
+        self.assertIn(".sec:not(.xopen) .trow:not(.simple)", css)
+
+    def test_section_titles_are_unique_expert_keys(self):
+        """An open/closed expert state is stored per section title (app.js section():
+        dataset.key = title, localStorage axsynth.xopen), so two sections with the same
+        title would share one state. Tone panels are rendered once (tone 1 as columns)."""
+        titles = [s["title"] for pan in MODEL["panels"] if pan["id"] not in ("tone2", "tone3", "tone4")
+                  for s in pan["sections"] if s["params"]]
+        self.assertEqual(sorted(t for t in set(titles) if titles.count(t) > 1), [])
+        self.assertFalse([t for t in titles if t.startswith("effect:")])  # reserved for the effect views
+
+    def test_help_has_no_article_numbers(self):
+        """'?' help (user 2026-12-12): Synth Secrets is credited once in a footnote; no
+        part numbers or 'SSnn' in the tips, principles or concepts shown in the panel."""
+        ex = MODEL["explain"]
+        self.assertNotIn("articles", ex)
+        texts = [h for v in ex["kb"].values() for _, h in v["tips"]]
+        texts += [json.dumps(p) for p in ex["principles"].values()]
+        texts += [c["title"] + " " + c["text"] for c in ex["concepts"].values()]
+        self.assertEqual([t[:80] for t in texts if re.search(r"\bSS ?\d+|Synth Secrets|\bpart \d+\b", t)], [])
 
 
 @unittest.skipUnless(NODE, "node not installed")
@@ -449,10 +543,40 @@ class WebCodec(unittest.TestCase):
         rc = self.out["routingCases"]
         self.assertEqual(rc["silent"], ["warn"])     # reverb on, nothing sent to it
         self.assertEqual(rc["toneFed"], ["ok"])      # tone REV send
-        self.assertEqual(rc["choFed"], ["ok"])       # chorus -> reverb (OUTPUT SELECT = REV)
+        self.assertEqual(rc["choFed"], ["ok"])       # chorus -> reverb (OUTPUT SELECT raw 2 = MAIN+REV)
+        # raw 0 MAIN, 1 REV, 2 MAIN+REV (MIDI Implementation; Script.xml chorusOutputSelectTable 1,2,0)
+        self.assertEqual(rc["choWhere"], [[True, False], [False, True], [True, True]])
         self.assertEqual(rc["setupOff"], ["ok", "warn"])
         init = self.out["routing"]["original-roland-files/Script/A8EE/InitialData.a8e"]
         self.assertEqual({r["level"] for r in init if r["unit"] in ("mfx", "chorus", "reverb")}, {"info"})
+
+    def test_hidden_values_still_stored_sent_and_reset(self):
+        """Hidden settings (user 2026-12-12: tempo-sync members, output assigns, wave group) are
+        only left out of the screen: an MFX type change resets a hidden tempo-sync member to its
+        Script.xml default inside the block it sends (captures/live/03-steppitch behaviour),
+        .a8e save keeps hidden values, and Send whole sound carries them. The Changes diff
+        leaves them out (user decision: not shown). CHORUS OUTPUT SELECT shows raw 0/1/2 as
+        MAIN/REV/MAIN+REV (MIDI Implementation l.1972-1973 [D]) in lists, Changes and diagram."""
+        h = self.out["hiddenValues"]
+        self.assertEqual(h["tempoSyncReset"], [True, True, True])
+        self.assertEqual(h["savedInA8e"], [0, 1])
+        self.assertTrue(h["inWholeSend"])
+        self.assertEqual(h["diffOfHiddenOnly"], [])
+        self.assertEqual(h["chorusSelect"], [["MAIN", "REV", "MAIN+REV"], [[0, "MAIN"], [2, "MAIN+REV"], [1, "REV"]]])
+
+    @unittest.skipUnless(BACKUP.exists(), "user's backup not present")
+    def test_chorus_output_select_values_in_factory_backup(self):
+        """Raw CHORUS OUTPUT SELECT values with the chorus unit on, over the 256 patches of the
+        user's backup [F]: 32+28 raw 0 (MAIN), 42+14 raw 1 (REV), 19+48 raw 2 (MAIN+REV), as
+        stated in research/REPORT.md (2026-12-12). Only 0..2 occur (range 0-2, Script.xml l.9713)."""
+        blocks = sysex.patch_blocks(sysex.smf_sysex(BACKUP.read_bytes()))
+        off = P["fm.pat.cho.chorusOutputSelect"]
+        seen = {}
+        for b in blocks.values():
+            if b["cho"][0]:
+                seen[b["cho"][3]] = seen.get(b["cho"][3], 0) + 1
+        self.assertEqual(seen, {0: 60, 1: 56, 2: 67})
+        self.assertEqual(addr_to_int(off.address) - addr_to_int("1F 00 04 00"), 3)
 
     @unittest.skipUnless(BACKUP.exists(), "user's backup not present")
     def test_routing_on_all_factory_patches(self):

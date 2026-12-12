@@ -284,6 +284,38 @@ Effects shape the sound as much as the voice does: the Leslie *is* the Hammond s
 - `mfx:24` (FLANGER): FLANGER for short comb sweeps
 - `mfx:43` (DELAY): DELAY for echoes; 55 TAPE ECHO / 53 ANALOG DELAY for degrading repeats
 
+### FXM: one wave bends the pitch of another, very fast
+*id `fm.fxm_explained` · Synth Secrets SS12, SS13*
+
+Frequency modulation is vibrato pushed to audio speed. A modulator wave swings the pitch of the main (carrier) wave hundreds or thousands of times per second; you no longer hear wobble but new partials (sidebands) at the carrier frequency plus and minus multiples of the modulator frequency. Two things decide the result: the frequency relationship of the two waves decides where the new partials lie (simple ratios sound harmonic, odd ratios clangorous and bell-like), and the modulation depth (the 'index') decides how many partials appear and how strong they are. Low depth adds a few soft overtones; high depth gives a broad, bright, complex spectrum in which the original pitch can even disappear. So depth works like a brightness control, and in FM the timbre changes over a note come from changing the depth (an envelope on the modulator), not from a filter. Natural sounds are brighter when louder, so tying depth to the envelope or to velocity sounds realistic.
+
+- `tone.fxm_sw`: turns FXM on for this tone (the modulator is built in; its ratio can't be set)
+- `tone.fxm_depth`: the modulation depth (index): 0 = clean, higher = brighter and more complex
+- `tone.fxm_color`: the character of the modulation: low = more metallic, high = grainier
+- `matrix.destination`: FXM DEPTH with source TVF ENV = an FM 'ping' that mellows; VELOCITY = brighter when played harder
+
+### Keyfollow: let the played key shape the sound, as real instruments do
+*id `keys.keyfollow` · Synth Secrets SS24, SS26, SS27, SS42, SS47, SS52*
+
+Real instruments change across their range, and keyboard tracking (keyfollow) makes a setting depend on which key you play. Higher notes have fewer significant harmonics than low notes, so filter tracking a little under 1:1 (the cutoff rises more slowly than the pitch, tapering the harmonics of high notes) suits brass, wind and pan pipes. On a piano, low notes decay slower and high notes decay faster and peak quieter, so the envelope times must depend on the key. For string pads, weighting the loudness toward the bass makes the sound warmer.
+
+- `tone.aenv_time_kf`: positive: higher notes decay faster (piano, plucked sounds)
+- `tone.fenv_time_kf`: positive: the brightness sweep is shorter on high notes
+- `tone.penv_time_kf`: positive: pitch-envelope moves are faster on high notes
+- `tone.pitch_kf`: +100 = normal keyboard; 0 = every key plays the same pitch (drums, effects)
+- `tone.bias_level`: with BIAS DIRECTION and BIAS POSITION, weights the loudness toward one part of the keyboard (which sign makes the top end quieter is unverified on the synth)
+- `tone.pan_kf`: positive: notes above C4 move to the right; negative: to the left
+
+### Velocity can change the timing, not only the volume
+*id `dynamics.velocity_shapes_time` · Synth Secrets SS25, SS42, SS52*
+
+How hard you play changes more than loudness. Harder blowing gives a brass note a faster transient, so velocity should shorten the attack; for pan pipes a velocity-sensitive attack is a big improvement; and a harder-struck piano note is louder and brighter.
+
+- `tone.aenv_t1_sens`: positive (+20 to +40): harder playing = faster attack
+- `tone.aenv_t4_sens`: positive: releasing a key quickly gives a faster release
+- `tone.fenv_t1_sens`: positive: the filter opens faster on hard notes (a sharper 'bite')
+- `tone.penv_t1_sens`: positive: pitch-envelope attack is faster on hard notes
+
 ## Descriptors
 
 | Descriptor | Words | Acoustic cause | AX-Synth moves [I] |

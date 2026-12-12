@@ -319,10 +319,10 @@
       "css": ".ds-nav { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid #0d0d0d; } .ds-cap { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: #57564f; margin-right: 6px; } .ds-tab { font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 14px; font-weight: 600; color: #0d0d0d; border: 0; border-radius: 2px 2px 0 0; background: transparent; padding: 8px 12px 10px; cursor: pointer; box-shadow: inset 0 -3px 0 transparent; transition: box-shadow 140ms cubic-bezier(.2,.8,.2,1); } .ds-tab:hover { box-shadow: inset 0 -3px 0 #8a8984; } .ds-tab-x { background: #ebeae5; color: #57564f; } .ds-tab.ds-active, .ds-tab.ds-active:hover { color: #0d0d0d; box-shadow: inset 0 -3px 0 #ff4f00; } .ds-tab:focus-visible { outline: 2px solid #0d0d0d; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255,79,0,.35); }"
     },
     {
-      "name": "Simple/Expert Switch",
+      "name": "Show Expert Settings Button",
       "kind": "custom",
       "refersTo": "tab",
-      "description": "Two segments in an ink frame; the active one is ink.",
+      "description": "Per section, under its description: + Show expert settings (n) on the tint in an ink frame; − Hide expert settings on paper when open. (Replaced the global Simple/Expert switch, user 2026-12-12.)",
       "html": "<div class=\"ds-mode\"><span class=\"ds-seg ds-on\">Simple</span><span class=\"ds-seg\">Expert</span></div>",
       "css": ".ds-mode { display: inline-flex; border: 1px solid #0d0d0d; border-radius: 2px; overflow: hidden; font-family: var(--ui, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif); font-size: 11px; font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: .12em; } .ds-seg { padding: 9px 12px; color: #57564f; cursor: pointer; } .ds-seg:hover { color: #0d0d0d; } .ds-seg.ds-on { background: #0d0d0d; color: #fff; }"
     },
@@ -377,7 +377,7 @@
       },
       {
         "name": "The Simple-on-White Rule",
-        "body": "A Simple setting is a white field with a hairline border; an Expert setting is the warm grey tint with no border and a muted label. Never swap or merge the two; in Expert mode both are visible side by side and the difference must still read.",
+        "body": "A Simple setting is a white field with a hairline border; an Expert setting is the warm grey tint with no border and a muted label. Never swap or merge the two; when a section shows its expert settings both are visible side by side and the difference must still read.",
         "section": "colors"
       },
       {

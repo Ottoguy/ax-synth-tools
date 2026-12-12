@@ -23,10 +23,10 @@
    },
    "patch.toml": {
     "group": 24,
-    "param": 136
+    "param": 137
    },
    "sound_design.toml": {
-    "principle": 27,
+    "principle": 30,
     "descriptor": 37
    },
    "sound_recipes.toml": {
@@ -211,7 +211,7 @@
     19
    ],
    "related": [
-    "tone.control_sw"
+    "tone.env_mode"
    ],
    "text": "The AX-Synth's internal waveforms are complex PCM waves; choosing a waveform very different from the original may give unexpected results. Two kinds:\nOne-shot: short-decay sounds containing the whole sound from attack to silence (percussion, or attack components such as a piano hammer strike or guitar fret noise). The envelope cannot give a one-shot wave a longer decay than it contains, nor make it sustain.\nLoop: long-decay or sustaining sounds; a portion is looped once the sound is stable (vibrating piano string, resonating pipe, ...).\nExample: an electric organ can combine a one-shot key-click with a looped organ wave.\nMany acoustic instruments (piano, sax) have a sudden timbre change at the very start that defines their character; with such waves use the waveform's own attack unmodified and use the envelope only to shape the decay; modifying the attack with the envelope interacts with the wave's own attack and may not give the intended result.",
    "file": "concepts.toml"
@@ -331,7 +331,10 @@
    "related": [
     "common.matrix"
    ],
-   "text": "Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol (lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead).",
+   "text": "Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol.",
+   "notes": [
+    "The manual's marker symbol was lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead."
+   ],
    "file": "concepts.toml"
   },
   {
@@ -2711,17 +2714,19 @@
    ]
   },
   {
-   "id": "tone.wave_group",
+   "id": "tone.wave_group_type",
    "group": "tone.wg",
-   "label": "Wave Group Type / Wave Group ID",
+   "label": "Wave Group Type",
    "schema": [
-    "fm.pat.tone[].waveGroupType",
-    "fm.pat.tone[].waveGroupID"
+    "fm.pat.tone[].waveGroupType"
    ],
-   "values": "Type: ---, INT, ---, --- ; ID: OFF, 1–16384",
-   "meaning": "Which wave bank the wave number refers to. Only INT (internal) exists on the AX-Synth.",
+   "values": "---, INT, ---, ---",
+   "meaning": "Which kind of wave bank WAVE NUMBER L/R counts in. The AX-Synth's only named bank is its internal waves (INT), and every switched-on tone in a full factory backup uses INT together with WAVE GROUP ID 23; the wave itself is chosen by WAVE NUMBER. Leave it unchanged (the web editor shows it read-only).",
    "notes": [
-    "Not described in the Editor manual; from the MIDI Implementation."
+    "[D] MIDI Implementation p.13: Wave Group Type 0–3 = ---, INT, ---, ---; Wave Group ID OFF, 1–16384. The Editor manual does not describe either.",
+    "[F] Script.xml l.11274–11287: defaults Type 1 (INT), ID 23. Roland's Editor has no control of its own for either value; they are only referenced by the wave picker control a8eWaveIndexSelect (l.16791, l.16807).",
+    "[F] The user's backup (captures/backup/ax-synth-backup-2026-09-26.mid, 1,024 tones): 966 tones use Type 1 / ID 23, including every switched-on tone; 57 switched-off tones use Type 0 / ID 1 (some with WAVE NUMBER 617–621, beyond the 313 internal waves) and one switched-off tone (Pulse Clav 1, tone 1) Type 1 / ID 7.",
+    "[I] The pair comes from the framework of Roland's larger synths (Fantom-X class, several wave banks); the switched-off tones look like unused templates. What the AX-Synth plays for a switched-on tone with another group is untested."
    ],
    "doc": "MI",
    "pages": [
@@ -2750,7 +2755,27 @@
      "display_offset": null,
      "doc_confirmed": true,
      "source_line": 11272
-    },
+    }
+   ]
+  },
+  {
+   "id": "tone.wave_group_id",
+   "group": "tone.wg",
+   "label": "Wave Group ID",
+   "schema": [
+    "fm.pat.tone[].waveGroupID"
+   ],
+   "values": "OFF, 1–16384",
+   "meaning": "Which wave bank WAVE NUMBER L/R counts in, within the WAVE GROUP TYPE. Every switched-on tone in a full factory backup uses 23 (the internal waves). Leave it unchanged (the web editor shows it read-only).",
+   "notes": [
+    "[F]/[I] Evidence as for WAVE GROUP TYPE (tone.wave_group_type): Script.xml default 23; all switched-on tones in the user's backup use 23."
+   ],
+   "doc": "MI",
+   "pages": [
+    13
+   ],
+   "file": "patch.toml",
+   "model": [
     {
      "path": "fm.pat.tone[].waveGroupID",
      "instances": 4,
@@ -3849,6 +3874,9 @@
    "pages": [
     22,
     32
+   ],
+   "notes": [
+    "No Hz mapping for 0–127 is documented: the Editor manual (p.22, 32), the MIDI Implementation and Script.xml (tvfCutoffFrequency, int1x7 0–127, no display table) give only the raw range; so do the MFX SUPER FILTER and STEP FILTER cutoffs (EM p.47), while the Lo-Fi types' cutoff is documented in Hz (200–8000 Hz) and shown so. The web editor therefore shows 0–127 (user decision 2026-12-12: no guessed Hz values) [F][D]."
    ],
    "file": "patch.toml",
    "model": [
@@ -79379,6 +79407,159 @@
       "resolved": {
        "ref": "mfx:43",
        "effect": "DELAY"
+      }
+     }
+    ]
+   },
+   {
+    "id": "fm.fxm_explained",
+    "title": "FXM: one wave bends the pitch of another, very fast",
+    "rule": "Frequency modulation is vibrato pushed to audio speed. A modulator wave swings the pitch of the main (carrier) wave hundreds or thousands of times per second; you no longer hear wobble but new partials (sidebands) at the carrier frequency plus and minus multiples of the modulator frequency. Two things decide the result: the frequency relationship of the two waves decides where the new partials lie (simple ratios sound harmonic, odd ratios clangorous and bell-like), and the modulation depth (the 'index') decides how many partials appear and how strong they are. Low depth adds a few soft overtones; high depth gives a broad, bright, complex spectrum in which the original pitch can even disappear. So depth works like a brightness control, and in FM the timbre changes over a note come from changing the depth (an envelope on the modulator), not from a filter. Natural sounds are brighter when louder, so tying depth to the envelope or to velocity sounds realistic.",
+    "ss": [
+     12,
+     13
+    ],
+    "file": "sound_design.toml",
+    "ax": [
+     {
+      "ref": "tone.fxm_sw",
+      "do": "turns FXM on for this tone (the modulator is built in; its ratio can't be set)",
+      "resolved": {
+       "ref": "tone.fxm_sw",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.fxm_depth",
+      "do": "the modulation depth (index): 0 = clean, higher = brighter and more complex",
+      "resolved": {
+       "ref": "tone.fxm_depth",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.fxm_color",
+      "do": "the character of the modulation: low = more metallic, high = grainier",
+      "resolved": {
+       "ref": "tone.fxm_color",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "matrix.destination",
+      "do": "FXM DEPTH with source TVF ENV = an FM 'ping' that mellows; VELOCITY = brighter when played harder",
+      "resolved": {
+       "ref": "matrix.destination",
+       "kind": "param"
+      }
+     }
+    ]
+   },
+   {
+    "id": "keys.keyfollow",
+    "title": "Keyfollow: let the played key shape the sound, as real instruments do",
+    "rule": "Real instruments change across their range, and keyboard tracking (keyfollow) makes a setting depend on which key you play. Higher notes have fewer significant harmonics than low notes, so filter tracking a little under 1:1 (the cutoff rises more slowly than the pitch, tapering the harmonics of high notes) suits brass, wind and pan pipes. On a piano, low notes decay slower and high notes decay faster and peak quieter, so the envelope times must depend on the key. For string pads, weighting the loudness toward the bass makes the sound warmer.",
+    "ss": [
+     24,
+     26,
+     27,
+     42,
+     47,
+     52
+    ],
+    "file": "sound_design.toml",
+    "ax": [
+     {
+      "ref": "tone.aenv_time_kf",
+      "do": "positive: higher notes decay faster (piano, plucked sounds)",
+      "resolved": {
+       "ref": "tone.aenv_time_kf",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.fenv_time_kf",
+      "do": "positive: the brightness sweep is shorter on high notes",
+      "resolved": {
+       "ref": "tone.fenv_time_kf",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.penv_time_kf",
+      "do": "positive: pitch-envelope moves are faster on high notes",
+      "resolved": {
+       "ref": "tone.penv_time_kf",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.pitch_kf",
+      "do": "+100 = normal keyboard; 0 = every key plays the same pitch (drums, effects)",
+      "resolved": {
+       "ref": "tone.pitch_kf",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.bias_level",
+      "do": "with BIAS DIRECTION and BIAS POSITION, weights the loudness toward one part of the keyboard (which sign makes the top end quieter is unverified on the synth)",
+      "resolved": {
+       "ref": "tone.bias_level",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.pan_kf",
+      "do": "positive: notes above C4 move to the right; negative: to the left",
+      "resolved": {
+       "ref": "tone.pan_kf",
+       "kind": "param"
+      }
+     }
+    ]
+   },
+   {
+    "id": "dynamics.velocity_shapes_time",
+    "title": "Velocity can change the timing, not only the volume",
+    "rule": "How hard you play changes more than loudness. Harder blowing gives a brass note a faster transient, so velocity should shorten the attack; for pan pipes a velocity-sensitive attack is a big improvement; and a harder-struck piano note is louder and brighter.",
+    "ss": [
+     25,
+     42,
+     52
+    ],
+    "file": "sound_design.toml",
+    "ax": [
+     {
+      "ref": "tone.aenv_t1_sens",
+      "do": "positive (+20 to +40): harder playing = faster attack",
+      "resolved": {
+       "ref": "tone.aenv_t1_sens",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.aenv_t4_sens",
+      "do": "positive: releasing a key quickly gives a faster release",
+      "resolved": {
+       "ref": "tone.aenv_t4_sens",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.fenv_t1_sens",
+      "do": "positive: the filter opens faster on hard notes (a sharper 'bite')",
+      "resolved": {
+       "ref": "tone.fenv_t1_sens",
+       "kind": "param"
+      }
+     },
+     {
+      "ref": "tone.penv_t1_sens",
+      "do": "positive: pitch-envelope attack is faster on hard notes",
+      "resolved": {
+       "ref": "tone.penv_t1_sens",
+       "kind": "param"
       }
      }
     ]

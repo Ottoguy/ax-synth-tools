@@ -147,10 +147,10 @@ Some reverb parameters (e.g. SRV time or density at minimum) also make it almost
 - **Tones 1–4** are one tab with four columns side by side. Tick column headers (**Edit together**) to change several tones at once; the **ON/OFF** switch in each header turns that tone on or off.
 - The **Effects** tab starts with a **signal-path diagram**: green arrows carry sound; the thicker an arrow, the higher its level or send; dotted arrows are set to 0. Click **MFX**, **Chorus/Delay** or **Reverb** to show only that effect's settings below; click a **Tone** to jump to the Tones tab; click an underlined value (e.g. "send 0", "level 127") to change it right in the diagram.
 - **Send whole sound + check** is the green button at the top right (next to *Send changes live*), and again in the summary at the bottom of **Changes**. It replaces the sound the synth is playing right now (never your stored sounds) and confirms with ✓.
-- Simple settings are beige; expert-only settings are leaf green. Tabs follow the same colours: beige tabs exist in Simple mode, green tabs are Expert-only.
+- Simple settings are beige; expert-only settings are leaf green. Tabs with no everyday setting are tinted.
 - **Where the tones go** (Effects tab, in the diagram): click the underlined *sound output: …* (top left) or a tone's *→ MFX / L+R / L / R* to change OUTPUT ASSIGN for the whole sound or each tone.
 - **Controllers** tab (also in Simple mode): what the **modulation bar** (targets, amounts, and MFX control if used), the **D-Beam** (its CC and range from the synth, read-only, plus what that CC does in the sound), the **ribbon** (bend range) and the **aftertouch knob** do in this sound. These are shortcuts to the same settings as on the Matrix and Common tabs.
-- **Copy a tone** (Tones tab, under Edit together): copies every setting of one tone to another (including its key/velocity range; the target's ON/OFF stays). The **Simple / Expert** switch is at the top right; System and MIDI log appear in Expert mode only.
+- **Copy a tone** (Tones tab, under Edit together): copies every setting of one tone to another (including its key/velocity range; the target's ON/OFF stays). Each section has a **Show expert settings** button for its other settings (user 2026-12-12; this replaced the Simple / Expert switch).
 - Anything that replaces the sound you're editing (Load, New, Open, Read, Revert all, changing an effect type) asks "are you sure?" first.
 - **Store in synth slot…** (next to Save .a8e): stores the sound permanently in one of the 256 memory slots, **replacing** the sound there.
   - It asks you to confirm you have a backup.
@@ -160,7 +160,7 @@ Some reverb parameters (e.g. SRV time or density at minimum) also make it almost
 
 **Earlier additions:**
 - A **?** button (*Start here*) at the end of the tabs with a short how-to (it opens by itself the first time).
-- **Simple / Expert mode** (the switch at the top right). Simple mode shows only the easy settings you picked; Expert shows everything, with the easy ones marked by a blue edge. Levels and sends always look like green faders.
+- **Show expert settings** (per section, under its description): a section shows the easy settings you picked; the button adds the rest. Levels and sends always look like green faders.
 - A small **↺** next to every setting you changed: back to the value from the last Read / Load / Open.
 - Filter types and other choices are explained in words (e.g. "LPF (low pass): reduces all frequencies above the cutoff…").
 
@@ -185,7 +185,7 @@ There's now a **web editor** with every sound parameter of Roland's AX-Synth Edi
 3. Click **Connect**. The first time, Edge asks whether the site may use MIDI devices / control them: click **Allow**. The status turns green: "Connected: Roland AX-Synth".
 
 **First use (done):**
-- [ ] On the synth, select **LEAD GUITAR 1** (SearingGtr 1). Click **Read** (next to Connect): the name field should say "SearingGtr 1" and the controls show its values. The **System** tab (Expert mode) shows your system settings.
+- [ ] On the synth, select **LEAD GUITAR 1** (SearingGtr 1). Click **Read** (next to Connect): the name field should say "SearingGtr 1" and the controls show its values. The **System** tab shows your system settings.
 - [ ] **Open…** → `patches/guitar01.a8e`. It's sent to the synth automatically and read back. Next to the buttons you should see **"✓ sent and verified"**. That's the first write of our own bytes, checked byte for byte.
 - [ ] Listen, and note in `captures/first-write/notes.md`:
   - Does it sound different from the factory SearingGtr 1? More like a metal lead guitar?

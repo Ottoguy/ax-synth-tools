@@ -116,7 +116,7 @@ id = "wave.oneshot_loop"
 title = "One-shot vs. loop waveforms"
 doc = "EM"
 pages = [19]
-related = ["tone.control_sw"]
+related = ["tone.env_mode"]
 text = """
 The AX-Synth's internal waveforms are complex PCM waves; choosing a waveform very different from the original may give unexpected results. Two kinds:
 One-shot: short-decay sounds containing the whole sound from attack to silence (percussion, or attack components such as a piano hammer strike or guitar fret noise). The envelope cannot give a one-shot wave a longer decay than it contains, nor make it sustain.
@@ -209,7 +209,8 @@ doc = "EM"
 pages = [41, 42]
 related = ["common.matrix"]
 text = """
-Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol (lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead)."""
+Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol."""
+notes = ["The manual's marker symbol was lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead."]
 
 [[concept]]
 id = "mfx.control"

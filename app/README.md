@@ -1,6 +1,6 @@
 # AX-Synth Web Editor
 
-Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor, a **Simple mode** with just the easy settings, a signal-path diagram for the effects, undo for everything, sending/storing sounds to the synth, and a light or dark look (the Dark/Light button at the top right).
+Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor (except a few that are fixed or that the synth ignores), the everyday settings first (each section has a *Show expert settings* button for the rest), a signal-path diagram for the effects, undo for everything, sending/storing sounds to the synth, and a light or dark look (the Dark/Light button at the top right).
 
 ## What you need
 
@@ -46,7 +46,7 @@ The **?** button (*Start here*) at the end of the tabs explains everything in a 
 - **"AX-Synth not found":** the synth is off or unplugged, or another program is using it. Close that program and click Connect again.
 - **The browser never asked about MIDI:** click the lock icon in the address bar → Site permissions → MIDI devices → Allow, then reload.
 - **An effect is silent:** the diagram on the *Effects* tab shows why (e.g. nothing is sent to the reverb).
-- **Anything else:** tab *MIDI log* (Expert mode) → *Copy log*, and include it when you report the problem.
+- **Anything else:** tab *MIDI log* → *Copy log*, and include it when you report the problem.
 
 ## Files in this folder
 

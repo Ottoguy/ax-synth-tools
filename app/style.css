@@ -7,6 +7,7 @@
   src: url("fonts/archivo-latin-var.woff2") format("woff2");
 }
 :root {
+  --stripe: rgba(13, 13, 13, .035);
   --paper: #fafaf8; --white: #ffffff; --tint: #ebeae5; --rule: #d8d8d6; --edge: #8a8984;
   --ink: #0d0d0d; --muted: #57564f;
   --accent: #ff4f00;      /* live state: fills, thumbs, marks (never as text on paper) */
@@ -23,6 +24,7 @@
   --shadow-pop: 0 10px 30px rgba(13, 13, 13, .16), 0 2px 6px rgba(13, 13, 13, .08);
   --ease: 140ms cubic-bezier(.2, .8, .2, 1);
   --icon-undo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4v6h6'/%3E%3Cpath d='M3.5 15a9 9 0 1 0 2.1-9.4L3 10'/%3E%3C/svg%3E");
+  --icon-help: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4'/%3E%3Cpath d='M12 17.5h.01'/%3E%3C/svg%3E");
   --icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 21h20z'/%3E%3Cpath d='M12 10v5'/%3E%3Cpath d='M12 18h.01'/%3E%3C/svg%3E");
   --icon-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");
   --icon-no: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
@@ -95,15 +97,6 @@ header h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin: 0
 @media (min-width: 1500px) { .bar #slot { max-width: 250px; } }
 .namefield input { width: 132px; font: 600 15px var(--display); }
 
-/* Simple / Expert: a two-segment switch (the checkbox stays for keyboard and state) */
-.modeswitch { display: inline-flex; margin-bottom: 8px; align-items: stretch; cursor: pointer; border: 1px solid var(--ink); border-radius: var(--r);
-  font: 600 var(--fs-xs)/1 var(--ui); text-transform: uppercase; letter-spacing: .12em; user-select: none; position: relative; overflow: hidden; }
-.modeswitch input { position: absolute; opacity: 0; width: 0; height: 0; }
-.modeswitch .track { display: none; }
-.modeswitch .lbl { padding: 9px 12px; color: var(--muted); transition: background var(--ease), color var(--ease); }
-body.simple .modeswitch .simple-lbl, body.expert .modeswitch .expert-lbl { background: var(--ink); color: var(--on-ink); }
-.modeswitch:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255, 79, 0, .35); }
-
 /* row 2: tabs (grouped) · send */
 /* one row in both modes: the tabs scroll sideways instead of wrapping, so Send keeps its place */
 .tabrow { align-items: flex-end; gap: 6px 16px; margin-bottom: 0; flex-wrap: nowrap; }
@@ -124,7 +117,7 @@ button.sendbig:disabled { background: var(--tint); color: var(--muted); border-c
 nav { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 4px 12px; padding: 0; flex: 1 1 auto; min-width: 0;
   overflow-x: auto; scrollbar-width: thin; }
 .tabgroup { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; flex: none; }
-.sendctl, .modeswitch { flex: none; }
+.sendctl { flex: none; }
 @media (max-width: 1100px) { .livebox { padding: 5px 8px; } button.sendbig { padding: 6px 12px; } }
 .tabgroup[hidden] { display: none; }
 .tabcap { margin-right: 6px; }
@@ -154,7 +147,6 @@ section.sec p.help { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-
   border-radius: var(--r); background: var(--tint); border: 1px solid transparent; transition: border-color var(--ease); }
 .ctl.wide { grid-template-columns: minmax(104px, 1fr) minmax(120px, 170px) 24px; }
 .ctl label { white-space: normal; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; overflow-wrap: normal; hyphens: manual; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
-.ctl.schemaonly label { font-style: italic; }
 .ctl input[type=range] { width: 100%; }
 .ctl select { width: 100%; min-width: 0; }
 /* the value: Archivo numerals whose weight follows the value (--w set by app.js); click it to type a value */
@@ -180,8 +172,12 @@ section.sec p.help { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-
 .ctl.level input[type=range]::-webkit-slider-runnable-track { height: 4px; }
 .ctl.level input[type=range]::-webkit-slider-thumb { margin-top: -5px; }
 .ctl.level input[type=range]::-moz-range-track { height: 4px; }
-/* simple mode: only simple settings */
-body.simple .grid > .ctl:not(.simple), body.simple .trow:not(.simple) { display: none; }
+/* a section shows its expert settings only when its "Show expert settings" button is on */
+.sec:not(.xopen) .grid > .ctl:not(.simple), .sec:not(.xopen) .trow:not(.simple) { display: none; }
+button.xbtn { min-height: 30px; padding: 4px 12px; margin: 2px 0 10px; font-size: var(--fs-sm); background: var(--tint); color: var(--ink); border: 1px solid var(--ink); }
+button.xbtn::before { content: "+"; display: inline-block; width: 1em; font-weight: 700; }
+button.xbtn[aria-expanded="true"] { background: none; }
+button.xbtn[aria-expanded="true"]::before { content: "−"; }
 
 /* ---------------------------------------------------------------- tones side by side */
 .colheader, .trow { display: grid; grid-template-columns: 200px repeat(4, minmax(0, 1fr)); gap: 6px 10px; align-items: stretch; }
@@ -202,6 +198,8 @@ button.tonestate.off { background: var(--white); color: var(--muted); border-col
 .tonegrid { display: grid; gap: 4px; }
 .trow .rowlabel { align-self: center; line-height: 1.25; padding-right: 6px; }
 .ctl.cell { grid-template-columns: 1fr 48px 24px; padding: 3px 6px 3px 8px; }
+/* every other tone column a shade darker, so the four columns read as columns (user 2026-12-12) */
+.ctl.cell.col1, .ctl.cell.col3 { background-image: linear-gradient(var(--stripe), var(--stripe)); }
 .ctl.cell select { text-overflow: ellipsis; }
 .ctl.cell.wide { grid-template-columns: 1fr 24px; }
 
@@ -232,6 +230,37 @@ ul.routing { margin: 0 0 8px; padding-left: 0; list-style: none; }
 ul.routing li { padding: 2px 0; }
 ul.routing li.warn { color: var(--accent-ink); font-weight: 600; }
 .effectview { padding-top: 0; }
+
+/* "?" after a setting's name, and the help panel it opens */
+button.qbtn { display: inline-grid; place-items: center; width: 18px; height: 18px; min-height: 0; padding: 0; margin-left: 5px;
+  border: 0; background: none; color: var(--muted); vertical-align: -3px; cursor: help; }
+button.qbtn::before { content: ""; width: 15px; height: 15px; background: currentColor;
+  -webkit-mask: var(--icon-help) center / contain no-repeat; mask: var(--icon-help) center / contain no-repeat; }
+button.qbtn:hover, button.qbtn[aria-expanded="true"] { color: var(--ink); }
+.helppanel { position: fixed; z-index: 11; width: 460px; max-width: calc(100vw - 16px); max-height: min(70vh, 560px); overflow: auto;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--r); padding: 12px 16px 14px;
+  box-shadow: var(--shadow-pop); font-size: var(--fs-sm); line-height: 1.5; overscroll-behavior: contain; }
+.helppanel:focus { outline: none; }
+.helppanel .helphead { display: flex; align-items: flex-start; gap: 8px; }
+.helppanel h3 { margin: 0; flex: 1; font: 650 17px/1.25 var(--display); }
+.helppanel h3 .aka { display: block; font: 500 var(--fs-xs)/1.4 var(--ui); color: var(--muted); letter-spacing: .04em; margin-top: 2px; }
+.helppanel .close { min-height: 26px; width: 26px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; flex: none; }
+.helppanel .close::before { content: ""; width: 12px; height: 12px; background: currentColor;
+  -webkit-mask: var(--icon-no) center / contain no-repeat; mask: var(--icon-no) center / contain no-repeat; }
+.helppanel p { margin: 6px 0 0; }
+.helppanel p.lead { font-size: 14px; }
+.helppanel h4 { margin: 14px 0 0; font: 650 14px/1.3 var(--ui); padding-top: 10px; border-top: 1px solid var(--rule); }
+.helppanel .src { color: var(--muted); font-size: var(--fs-xs); }
+.helppanel p.src { margin-top: 3px; }
+.helppanel .hint { font-weight: 600; }
+.helppanel dl.values { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+.helppanel dl.values dt { font-weight: 650; }
+.helppanel dl.values dd { margin: 0; }
+.helppanel details.examples { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.helppanel details.examples summary { cursor: pointer; font: 650 14px/1.3 var(--ui); }
+.helppanel ul.examples { margin: 6px 0 0; padding-left: 18px; }
+.helppanel ul.examples li { margin-top: 4px; }
+.helppanel p.note { margin-top: 14px; color: var(--muted); font-size: var(--fs-xs); }
 
 /* value editor opened from the diagram */
 .edgepop { position: fixed; z-index: 10; width: 400px; max-width: calc(100vw - 16px); background: var(--paper); color: var(--ink);
@@ -409,6 +438,7 @@ nav button.warn::after { display: inline-block; margin: 0 0 -2px 6px; background
 :root[data-theme="dark"] {
   --paper: #121211; --white: #2a2a27; --tint: #20201d; --rule: #3a3a36; --edge: #7a7973;
   --simple-edge: #55554e;
+  --stripe: rgba(255, 255, 255, .06);
   --ink: #ecebe6; --muted: #a6a59d;
   --accent-ink: #ff7a3d; --ok-ink: #5fcf8c; --bad-ink: #ff6f61;
   --flow: #ecebe6; --idle: #6e6d67; --on-ink: #121211;

@@ -365,6 +365,47 @@ ax = [
   { ref = "mfx:43", do = "DELAY for echoes; 55 TAPE ECHO / 53 ANALOG DELAY for degrading repeats" },
 ]
 
+[[principle]]
+id = "fm.fxm_explained"
+title = "FXM: one wave bends the pitch of another, very fast"
+rule = """
+Frequency modulation is vibrato pushed to audio speed. A modulator wave swings the pitch of the main (carrier) wave hundreds or thousands of times per second; you no longer hear wobble but new partials (sidebands) at the carrier frequency plus and minus multiples of the modulator frequency. Two things decide the result: the frequency relationship of the two waves decides where the new partials lie (simple ratios sound harmonic, odd ratios clangorous and bell-like), and the modulation depth (the 'index') decides how many partials appear and how strong they are. Low depth adds a few soft overtones; high depth gives a broad, bright, complex spectrum in which the original pitch can even disappear. So depth works like a brightness control, and in FM the timbre changes over a note come from changing the depth (an envelope on the modulator), not from a filter. Natural sounds are brighter when louder, so tying depth to the envelope or to velocity sounds realistic."""
+ss = [12, 13]
+ax = [
+  { ref = "tone.fxm_sw", do = "turns FXM on for this tone (the modulator is built in; its ratio can't be set)" },
+  { ref = "tone.fxm_depth", do = "the modulation depth (index): 0 = clean, higher = brighter and more complex" },
+  { ref = "tone.fxm_color", do = "the character of the modulation: low = more metallic, high = grainier" },
+  { ref = "matrix.destination", do = "FXM DEPTH with source TVF ENV = an FM 'ping' that mellows; VELOCITY = brighter when played harder" },
+]
+
+[[principle]]
+id = "keys.keyfollow"
+title = "Keyfollow: let the played key shape the sound, as real instruments do"
+rule = """
+Real instruments change across their range, and keyboard tracking (keyfollow) makes a setting depend on which key you play. Higher notes have fewer significant harmonics than low notes, so filter tracking a little under 1:1 (the cutoff rises more slowly than the pitch, tapering the harmonics of high notes) suits brass, wind and pan pipes. On a piano, low notes decay slower and high notes decay faster and peak quieter, so the envelope times must depend on the key. For string pads, weighting the loudness toward the bass makes the sound warmer."""
+ss = [24, 26, 27, 42, 47, 52]
+ax = [
+  { ref = "tone.aenv_time_kf", do = "positive: higher notes decay faster (piano, plucked sounds)" },
+  { ref = "tone.fenv_time_kf", do = "positive: the brightness sweep is shorter on high notes" },
+  { ref = "tone.penv_time_kf", do = "positive: pitch-envelope moves are faster on high notes" },
+  { ref = "tone.pitch_kf", do = "+100 = normal keyboard; 0 = every key plays the same pitch (drums, effects)" },
+  { ref = "tone.bias_level", do = "with BIAS DIRECTION and BIAS POSITION, weights the loudness toward one part of the keyboard (which sign makes the top end quieter is unverified on the synth)" },
+  { ref = "tone.pan_kf", do = "positive: notes above C4 move to the right; negative: to the left" },
+]
+
+[[principle]]
+id = "dynamics.velocity_shapes_time"
+title = "Velocity can change the timing, not only the volume"
+rule = """
+How hard you play changes more than loudness. Harder blowing gives a brass note a faster transient, so velocity should shorten the attack; for pan pipes a velocity-sensitive attack is a big improvement; and a harder-struck piano note is louder and brighter."""
+ss = [25, 42, 52]
+ax = [
+  { ref = "tone.aenv_t1_sens", do = "positive (+20 to +40): harder playing = faster attack" },
+  { ref = "tone.aenv_t4_sens", do = "positive: releasing a key quickly gives a faster release" },
+  { ref = "tone.fenv_t1_sens", do = "positive: the filter opens faster on hard notes (a sharper 'bite')" },
+  { ref = "tone.penv_t1_sens", do = "positive: pitch-envelope attack is faster on hard notes" },
+]
+
 # ============================================================== descriptors ==
 
 [[descriptor]]

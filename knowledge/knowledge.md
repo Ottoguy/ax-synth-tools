@@ -146,7 +146,9 @@ The force with which keys are played (velocity) and the note number can control 
 ### Matrix Control
 *id `matrix.overview` · EM p.41, 42*
 
-Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol (lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead).
+Matrix Control uses MIDI messages (SOURCE) to change tone parameters (DESTINATION) in real time by an amount (SENS), for chosen tones (TONE). Up to four Matrix Controls per patch; each can control up to four destinations simultaneously. VELOCITY and KEYFOLLOW correspond to note messages. LFO1/LFO2/PITCH ENV/TVF ENV/TVA ENV are not MIDI messages but can be used as sources: the tone settings then change in real time as the patch is played. If RCV BENDER / RCV EXP / RCV HOLD-1 are ON, those incoming messages also apply their normal pitch bend / expression / hold effect in addition to the destination; turn them OFF to affect only the destination. Parameters that Matrix Control can modulate are marked in the manual with a symbol.
+
+> The manual's marker symbol was lost in text extraction; this KB records the corresponding destination in each param's 'matrix' field instead.
 
 ### Multi-Effect Control (real-time control of MFX parameters)
 *id `mfx.control` · EM p.16, 17*
@@ -328,9 +330,15 @@ Per tone: which notes make the tone sound (keyboard split/layer).
 
 Per tone. Modifies waveform, pitch and pitch envelope.
 
-- **Wave Group Type / Wave Group ID** (Type: ---, INT, ---, --- ; ID: OFF, 1–16384) *[MI p.13]*: Which wave bank the wave number refers to. Only INT (internal) exists on the AX-Synth.
-  - Not described in the Editor manual; from the MIDI Implementation.
-  - model: `fm.pat.tone[].waveGroupType` @ 1F 00 20 27 (+3), raw [0, 3]; `fm.pat.tone[].waveGroupID` @ 1F 00 20 28 (+3), raw [0, 16384]
+- **Wave Group Type** (---, INT, ---, ---) *[MI p.13]*: Which kind of wave bank WAVE NUMBER L/R counts in. The AX-Synth's only named bank is its internal waves (INT), and every switched-on tone in a full factory backup uses INT together with WAVE GROUP ID 23; the wave itself is chosen by WAVE NUMBER. Leave it unchanged (the web editor shows it read-only).
+  - [D] MIDI Implementation p.13: Wave Group Type 0–3 = ---, INT, ---, ---; Wave Group ID OFF, 1–16384. The Editor manual does not describe either.
+  - [F] Script.xml l.11274–11287: defaults Type 1 (INT), ID 23. Roland's Editor has no control of its own for either value; they are only referenced by the wave picker control a8eWaveIndexSelect (l.16791, l.16807).
+  - [F] The user's backup (captures/backup/ax-synth-backup-2026-09-26.mid, 1,024 tones): 966 tones use Type 1 / ID 23, including every switched-on tone; 57 switched-off tones use Type 0 / ID 1 (some with WAVE NUMBER 617–621, beyond the 313 internal waves) and one switched-off tone (Pulse Clav 1, tone 1) Type 1 / ID 7.
+  - [I] The pair comes from the framework of Roland's larger synths (Fantom-X class, several wave banks); the switched-off tones look like unused templates. What the AX-Synth plays for a switched-on tone with another group is untested.
+  - model: `fm.pat.tone[].waveGroupType` @ 1F 00 20 27 (+3), raw [0, 3]
+- **Wave Group ID** (OFF, 1–16384) *[MI p.13]*: Which wave bank WAVE NUMBER L/R counts in, within the WAVE GROUP TYPE. Every switched-on tone in a full factory backup uses 23 (the internal waves). Leave it unchanged (the web editor shows it read-only).
+  - [F]/[I] Evidence as for WAVE GROUP TYPE (tone.wave_group_type): Script.xml default 23; all switched-on tones in the user's backup use 23.
+  - model: `fm.pat.tone[].waveGroupID` @ 1F 00 20 28 (+3), raw [0, 16384]
 - **WAVE NUMBER L (Mono) / R** (Off, 1–) *[EM p.21, 29, 19]*: Basic waveform of the tone. In mono only L is specified; in stereo R is also specified (select L first, then pick the matching R, whose number is L+1).
   - [F] Wave names: Script.xml stringTable internalWaveNameTableA (313 names); wave N probably = entry N-1 [I, strongly supported by the forum patches].
   - model: `fm.pat.tone[].waveNumberL` @ 1F 00 20 2C (+3), raw [0, 16384]; `fm.pat.tone[].waveNumberR` @ 1F 00 20 30 (+3), raw [0, 16384]
@@ -394,6 +402,7 @@ A filter cuts or boosts a frequency region to change the sound's brightness, thi
   - model: `fm.pat.tone[].tvfFilterType` @ 1F 00 20 48 (+3), raw [0, 6]
 - **CUTOFF (Cutoff Frequency)** (0–127) *[EM p.22, 32]*: Frequency at which the filter begins to affect the waveform's frequency components.
   - Matrix Control destination: CUTOFF
+  - No Hz mapping for 0–127 is documented: the Editor manual (p.22, 32), the MIDI Implementation and Script.xml (tvfCutoffFrequency, int1x7 0–127, no display table) give only the raw range; so do the MFX SUPER FILTER and STEP FILTER cutoffs (EM p.47), while the Lo-Fi types' cutoff is documented in Hz (200–8000 Hz) and shown so. The web editor therefore shows 0–127 (user decision 2026-12-12: no guessed Hz values) [F][D].
   - model: `fm.pat.tone[].tvfCutoffFrequency` @ 1F 00 20 49 (+3), raw [0, 127]
 - **RES (Resonance)** (0–127) *[EM p.22, 32]*: Emphasizes the region around the cutoff frequency, adding character. Excessively high settings can produce oscillation, causing distortion.
   - Matrix Control destination: RESONANCE

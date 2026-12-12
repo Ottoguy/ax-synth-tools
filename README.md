@@ -14,7 +14,7 @@ You need an AX-Synth connected by USB and Edge or Chrome. **You don't need anyth
 
 It has:
 - all sound parameters of Roland's AX-Synth Editor
-- a Simple mode with the easy settings
+- the everyday settings first, expert settings one click away per section
 - the four tones side by side
 - an effects signal-path diagram
 - controller (mod bar / D-Beam / ribbon / aftertouch) shortcuts

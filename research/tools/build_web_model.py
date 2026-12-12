@@ -48,20 +48,32 @@ READONLY_AREAS = [  # System/Setup: shown read-only (user decision 2026-09-28)
 PLAY = [f"fm.pat.common.{n}" for n in ("patchLevel", "patchPan", "octaveShift", "monoPoly", "legatoSwitch", "legatoRetrigger")]
 SIMPLE_GROUPS = {"common", "common.bend", "common.offset", "common.portamento",
                  "fx.mfx", "fx.chorus", "fx.reverb", "tone.output"}
-SIMPLE_IDS = {"tone.coarse_tune", "tone.fine_tune", "tone.random_pitch", "tone.wave_number",
+SIMPLE_IDS = {"tone.coarse_tune", "tone.fine_tune", "tone.wave_number",
               "tone.delay_mode", "tone.delay_time", "tone.filter_type", "tone.cutoff",
-              "tone.level", "tone.pan"}
-EXPERT_IDS = {"mfx.output_assign",   # user: expert-only even though its group is simple (2026-09-28)
-              "common.category", "common.priority", "common.output_assign"}   # user 2026-12-11 (critique F1/F3)
+              "tone.level", "tone.pan",
+              # user 2026-12-12: the classic synth controls
+              "tone.resonance", "tone.fenv_depth", "tone.tva_vel_sens",
+              "tone.lfo_waveform", "tone.lfo_rate", "tone.lfo_depth_pitch", "tone.lfo_depth_tvf",
+              "tone.lfo_depth_tva", "tone.lfo_depth_pan"}
+# user 2026-12-12: each envelope's attack/decay/sustain/release = T1, T3, L3, T4
+# (Roland's SUMMARY view mapping, Editor manual p.7; KB concept editing.summary_adsr)
+SIMPLE_PATH = re.compile(r"\.tv[af]Env(Time[134]|Level3)$")
+EXPERT_IDS = {"common.category", "common.priority", "common.output_assign",   # user 2026-12-11 (critique F1/F3)
+              # user 2026-12-12: technical details, and settings that only matter when an expert one is set
+              "common.portamento_type", "common.portamento_start", "common.stretch_tune", "tone.random_pitch",
+              "tone.output_assign", "tone.chorus_send_direct", "tone.reverb_send_direct"}
+# Not shown at all (user 2026-12-12): output assigns with one real value ('A') that the synth
+# ignores on reception (MIDI Implementation), and the fixed wave bank (INT / 23 on every tone
+# that plays; KB tone.wave_group_type). The values stay in the patch and are sent unchanged.
+HIDDEN_IDS = {"mfx.output_assign", "chorus.output_assign", "reverb.output_assign",
+              "tone.wave_group_type", "tone.wave_group_id"}
+# Effect members that stay expert (user 2026-12-12): technical switches. Every other documented
+# member is simple; the undocumented tempo-sync variants (schemaOnly) are hidden.
+# Also every NORMAL/INVERSE switch (the delays' 'Phase'); on chorus/flanger 'Phase' is the modulation phase in degrees: simple.
+EXPERT_EFFECT_LABEL = re.compile(r"^(Feedback Mode|Input Sync Sw|Polarity|Output Mode|Mic Setting)$")
 # Shown as level faders (graphically distinct): tone outputs/sends + the other volume-like levels.
 LEVEL_IDS = {"common.level", "tone.level", "mfx.output_level", "mfx.chorus_send", "mfx.reverb_send",
              "chorus.level", "reverb.level"}
-# Expert-only effect members (user, 2026-09-29): those the manual doesn't list
-# (schemaOnly tempo-sync variants) and those that showed raw numbers above this
-# (effect values without labels or display offset showed 32768…). Since
-# 2026-12-08 those show readable values (raw_values_display), but the selection
-# is still judged on the old raw numbers, so it stays the user's.
-SIMPLE_MAX_SHOWN = 32000
 
 # Wave categories for the two-step wave picker (UI only; the wave number is
 # unchanged). Roland publishes no categories for these 313 waves: the groups
@@ -185,6 +197,70 @@ def fold_parens(label: str) -> str:
     return label
 
 
+DOC_NAMES = {"EM": "Roland AX-Synth Editor manual", "OM": "Roland AX-Synth Owner's Manual", "MI": "Roland AX-Synth MIDI Implementation"}
+
+
+def explain_index(kb: dict) -> dict:
+    """The '?' help panels (user request 2026-12-12): per KB id, the Roland
+    concept texts that cover it [D], the sound-design principles that mention it
+    with their AX-Synth hint (rule = [3P] Synth Secrets, hint = [I]), and the
+    Synth Secrets digest lines that name it (knowledge/sound-design/digests)."""
+    ids = {p["id"]: p for p in kb["params"]}
+    labels = {i: fold_parens(short_label(p["label"]) or p["label"]) for i, p in ids.items()}   # as on screen
+    labels = {i: re.sub(r"^[A-Z0-9 –/&+-]+ \(([^)]+)\)$", r"\1", l) for i, l in labels.items()}   # 'T1–T4 (Time 1–4)' -> 'Time 1–4'
+    out = {i: {"concepts": [], "tips": [], "examples": []} for i in ids}
+    for c in kb["concepts"]:
+        if c["id"].startswith("editing."):   # Roland Editor screens (SUMMARY view, copy menus) this app doesn't have
+            continue
+        # a concept covers a param whose path is, or lies under, one of its schema paths
+        rel = set(c.get("related") or [])     # related = KB group or param ids; params can also point back
+        hit = [i for i, p in ids.items()
+               if any(sp == sc or sp.startswith(sc + ".") for sp in p["schema"] for sc in c.get("schema", []))
+               or p["group"] in rel or i in rel or c["id"] in (p.get("related") or [])]
+        if len(hit) <= 25:                     # broader ones (the whole tone, the whole patch) explain nothing specific
+            for i in hit:
+                out[i]["concepts"].append(c["id"])
+    principles = kb["sound_design"]["principles"]
+    for pr in principles:
+        for a in pr.get("ax", []):
+            if a["ref"] in out:
+                out[a["ref"]]["tips"].append([pr["id"], a["do"]])
+    ref = re.compile(r"`([a-z_]+\.[a-z0-9_]+)`")
+    for a in kb["sound_design"]["synth_secrets"]:
+        for line in (ROOT / a["digest"]).read_text(encoding="utf-8").splitlines():
+            named = [i for i in ref.findall(line) if i in out]
+            body = line.strip()[1:].strip()
+            # whole statements only: a sub-bullet fragment ('then LEVEL and …') makes no sense alone
+            if not named or not line.lstrip().startswith("-") or not re.match(r"[A-Z`*\d]", body) or len(body.split()) < 6:
+                continue
+            uniq = list(dict.fromkeys(named))
+            # skip what can't stand alone: an intro to dropped sub-bullets, research pointers or
+            # unresolved ids, an unverified claim, two settings with one on-screen label (TVA/TVF/pitch envelopes)
+            if (body.rstrip().endswith(":") or re.search(r"knowledge\.md|\.toml\b|\[I[^\]]*(?:check|unverified)", body)
+                    or len(ref.findall(line)) != len(named) or len({labels[i] for i in uniq}) < len(uniq)):
+                continue
+            text = ref.sub(lambda m: labels[m.group(1)], body).replace("**", "").replace("`", "")
+            text = re.sub(r"\s*\[(?:I|D|F|3P)[^\]]*\]", "", text)
+            text = re.sub(r"see SS\d+ \(([^)]*)\)", r"\1", text)
+            text = re.sub(r";? see SS\d+\b|\bthe SS\d+ |\bSS\d+ ", lambda m: "the " if m.group().startswith("the") else "", text)   # no article numbers in the help (user 2026-12-12)
+            text = re.sub(r"\b(\S+(?: \S+)?) \1\b", r"\1", re.sub(r"^Rule \d+:\s*", "", text))   # 'FXM ON ON' -> 'FXM ON'
+            for i in uniq:
+                if len(out[i]["examples"]) < 6:
+                    out[i]["examples"].append([a["part"], text])
+    def source(e):
+        pages = ", ".join(map(str, e.get("pages") or []))
+        return f"{DOC_NAMES.get(e.get('doc'), e.get('doc') or '')}{f' p.{pages}' if pages else ''}".strip()
+    used_c = {c for v in out.values() for c in v["concepts"]}
+    used_p = {t[0] for v in out.values() for t in v["tips"]}
+    return {
+        "kb": {i: dict(v, source=source(ids[i])) for i, v in out.items()},
+        "concepts": {c["id"]: {"title": c["title"], "text": user_text(c["text"]),
+                               "source": source(c)}
+                     for c in kb["concepts"] if c["id"] in used_c},
+        "principles": {p["id"]: {"title": p["title"], "rule": p["rule"].strip(), "ss": p["ss"]} for p in principles if p["id"] in used_p},
+    }
+
+
 def split_label(label: str, n_schema: int, index: int) -> str:
     """'Wave Group Type / Wave Group ID' with two schema paths -> the part for
     this path; a short part ('R') borrows the first part's stem ('WAVE NUMBER R')."""
@@ -294,7 +370,7 @@ def raw_values_display(e: dict, values: str) -> None:
     if e["enum"] or e["control"] != "slider" or not e["range"] or e["displayOffset"] is not None:
         return
     lo, hi = e["range"]
-    if hi <= SIMPLE_MAX_SHOWN:
+    if hi <= 32000:
         return
     n = hi - lo + 1
     listed = value_list(values)
@@ -360,7 +436,7 @@ def build() -> dict:
         return "slider"
 
     # --- every editable patch value ------------------------------------------------
-    params = {}
+    params, ntab = {}, {}
     for prm in S.parameters("fm"):
         if not prm.path.startswith("fm.pat."):
             continue
@@ -370,6 +446,7 @@ def build() -> dict:
         block = rel.split(".")[0]
         base = sysex.TEMPORARY_PATCH + block_base[block]
         um = S.union_membership.get((prm.structure, prm.name))
+        ntab[prm.path] = S.value(prm.structure, prm.name).number_table
         params[prm.path] = {
             "block": block, "offset": addr_to_int(prm.address) - base, "size": prm.size, "type": prm.type,
             "range": prm.range, "default": prm.default, "displayOffset": prm.display_offset,
@@ -416,6 +493,12 @@ def build() -> dict:
             if (not e["enum"] and e["range"] and e["control"] == "slider"
                     and len(items) == e["range"][1] - e["range"][0] + 1 > 1 and all(items)):
                 e["enum"], e["control"], e["enumSource"] = items, "select", "knowledge"
+                if ntab.get(path):
+                    # The Editor's vertical slider maps positions bottom-up to the numberTable,
+                    # while the manual lists its labels top-down, so label i = table[-1 - i].
+                    # CHORUS OUTPUT SELECT: table 1,2,0 (Script.xml l.16194) -> MAIN 0, MAIN+REV 2, REV 1,
+                    # = MIDI Implementation '0 MAIN, 1 REV, 2 MAIN+REV' and the chorusChorus.bmp labels [F][D].
+                    e["enumValues"] = S.data["numberTables"][ntab[path]]["items"][::-1]
             long = enum_explanations(e["enum"], kp.get("meaning") or "")
             if long:
                 e["enumLong"] = long
@@ -426,16 +509,20 @@ def build() -> dict:
             short = fold_parens(short_label(e["label"]) or e["label"])
             if (sw := re.search(r"toneControl(\d)Switch(\d)$", path)):   # one row per matrix control/destination [I: KB note]
                 short = f"Matrix control {sw[1]} · destination {sw[2]}"
+            if (adsr := SIMPLE_PATH.search(path)):   # Roland's ADSR names for T1/T3/L3/T4 (Editor manual p.7)
+                short += {"Time1": " (attack)", "Time3": " (decay)", "Time4": " (release)", "Level3": " (sustain)"}[adsr[1]]
             if short != e["label"]:
                 e["short"] = short
         kb_id, group = e.get("kb"), next((g for g, ps in sections.items() if path in ps), None)
-        e["simple"] = ((group in SIMPLE_GROUPS or kb_id in SIMPLE_IDS
+        e["simple"] = ((group in SIMPLE_GROUPS or kb_id in SIMPLE_IDS or bool(SIMPLE_PATH.search(path))
                         or bool(e["union"] and e["union"][1] > 0))      # MFX/chorus/reverb type parameters
                        and kb_id not in EXPERT_IDS)
         e["level"] = group == "tone.output" or kb_id in LEVEL_IDS
+        if kb_id in HIDDEN_IDS:
+            e["hidden"], e["simple"] = True, False
 
     def order(paths):
-        return sorted(dict.fromkeys(paths), key=lambda p: (params[p]["block"], params[p]["offset"]))
+        return sorted((p for p in dict.fromkeys(paths) if not params[p]["hidden"]), key=lambda p: (params[p]["block"], params[p]["offset"]))
 
     def sec(gid, paths):
         g = groups[gid]
@@ -511,16 +598,13 @@ def build() -> dict:
                                                    "(leave at its default)." if lab is None else params[path]["help"])
                     params[path]["schemaOnly"] = lab is None
                     e = params[path]
-                    # expert-only: not in the manual, or showed raw 32768.. numbers before
-                    # 2026-12-08 (no offset; labels then came only from same-length tables)
-                    refs = (ui.get(path) or {}).get("stringTableRefs") or []
-                    longer = len(refs) == 1 and refs[0] in sj["stringTables"] and len(
-                        [x for x in sj["stringTables"][refs[0]]["items"] if x]) > len(e["enum"] or [])
-                    raw = e["displayOffset"] is None and e["range"] and e["range"][1] > SIMPLE_MAX_SHOWN
-                    if lab is None or (raw and (not e["enum"] or longer)):
-                        e["simple"] = False
                     raw_values_display(e, vals)
-                    plist.append(path)
+                    if lab is None:                       # tempo-sync variant, not in the manual: not shown
+                        e["hidden"], e["simple"] = True, False
+                    elif EXPERT_EFFECT_LABEL.match(params[path]["label"]) or "INVERSE" in (e["enum"] or []):
+                        e["simple"] = False
+                    if not e["hidden"]:
+                        plist.append(path)
             t = {"number": n, "name": (names[n] if names else (entry["name"] if entry else ("OFF" if n == 0 else str(n)))),
                  "category": entry.get("category") if entry else None, "description": entry.get("description") if entry else None,
                  "params": plist}
@@ -565,6 +649,7 @@ def build() -> dict:
         "factory": [{"n": t.user_patch_index, "slot": t.librarian_slot, "family": t.group, "name": t.name}
                     for t in factory.tones() if t.user_patch_index is not None],
         "identityReply": list(sysex.IDENTITY_REPLY_DOC),
+        "explain": explain_index(kb),
     }
 
 

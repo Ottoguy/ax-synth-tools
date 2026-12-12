@@ -155,13 +155,14 @@ function makeControl(path, bare = false, opts = {}) {
   const p = model.params[path];
   if (p.control === "text") return null;
   const row = document.createElement("div");
-  row.className = "ctl" + (bare ? " cell" : "") + (p.schemaOnly ? " schemaonly" : "") + (p.simple ? " simple" : "") + (p.level ? " level" : "");
+  row.className = "ctl" + (bare ? " cell" : "") + (p.simple ? " simple" : "") + (p.level ? " level" : "");
   row.dataset.path = path;
   const tip = `${p.label}\n\n${p.help}\n\n${path}`;
   if (!bare) {
     const label = document.createElement("label");
     label.textContent = labelOf(p);
-    label.title = tip;
+    label.append(helpButton(path, tip));
+    label.addEventListener("click", (e) => { if (!e.target.closest(".qbtn")) e.preventDefault(); }); // the "?" is the label's only control: a click on the name must not open help
     row.append(label);
   }
 
@@ -177,6 +178,7 @@ function makeControl(path, bare = false, opts = {}) {
     row.classList.toggle("changed", changed);
     reset.hidden = !changed;
   };
+
 
   let input;
   const out = document.createElement("output");
@@ -688,7 +690,7 @@ function toneTable(title, help, tone0Paths) {
     const label = document.createElement("div");
     label.className = "rowlabel";
     label.textContent = labelOf(p);
-    label.title = `${p.label}\n\n${p.help}`;
+    label.append(helpButton(path0, `${p.label}\n\n${p.help}`));
     row.append(label);
     for (let t = 0; t < 4; t++) {
       const c = makeControl(tonePath(path0, t), true);
@@ -835,7 +837,7 @@ function openEdgeEditor(key, ev) {
   for (const path of paths) {
     const row = makeControl(path);
     const tone = path.match(/^fm\.pat\.tone\[(\d)\]/);
-    if (tone) row.querySelector("label").textContent = `Tone ${+tone[1] + 1}: ${row.querySelector("label").textContent}`;
+    if (tone) row.querySelector("label").prepend(`Tone ${+tone[1] + 1}: `);
     if (key === "outAssign" && tone && patch.get("fm.pat.common.patchOutputAssign") !== 13) row.classList.add("inactive");
     row.ctl.update();
     rows.push(row);
@@ -855,11 +857,90 @@ function openEdgeEditor(key, ev) {
   edgePop = { el, rows };
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeEdgeEditor(); });
-addEventListener("mousedown", (e) => { if (edgePop && !edgePop.el.contains(e.target) && !e.target.closest("[data-edit]")) closeEdgeEditor(); });
+addEventListener("mousedown", (e) => { if (edgePop && !edgePop.el.contains(e.target) && !e.target.closest("[data-edit], .helppanel")) closeEdgeEditor(); });
+
+// "?" next to a setting's name (user 2026-12-12): the tooltip text as a heading, then
+// whatever the knowledge base has on it (model.explain, built by build_web_model.py):
+// value explanations, Roland's concept pages, sound-design tips and Synth Secrets examples.
+function helpButton(path, tip = `${model.params[path].label}\n\n${model.params[path].help}`) {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "qbtn" });
+  b.setAttribute("aria-label", `Help: ${labelOf(model.params[path])}`);
+  b.title = tip; // the hover tooltip lives on the "?" (user 2026-12-12), not on the name
+  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggleHelp(path, b); };
+  return b;
+}
+let helpOpen = null; // { el, button }
+function closeHelp() {
+  if (!helpOpen) return;
+  helpOpen.el.remove();
+  helpOpen.button.setAttribute("aria-expanded", "false");
+  if (helpOpen.button.isConnected) helpOpen.button.focus({ preventScroll: true });
+  helpOpen = null;
+}
+function toggleHelp(path, button) {
+  const same = helpOpen?.button === button;
+  closeHelp();
+  if (same) return;
+  const p = model.params[path], x = model.explain.kb[p.kb] || {}, ex = model.explain;
+  const el = Object.assign(document.createElement("div"), { className: "helppanel", tabIndex: -1 });
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", `Help: ${labelOf(p)}`);
+  const add = (tag, cls, text) => { const n = Object.assign(document.createElement(tag), { className: cls }); if (text != null) n.textContent = text; return n; };
+  const head = add("div", "helphead");
+  const h = add("h3", "", labelOf(p));
+  if (p.label && p.label !== labelOf(p)) h.append(add("span", "aka", p.label));
+  const close = add("button", "close");
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.onclick = closeHelp;
+  head.append(h, close);
+  el.append(head, add("p", "lead", p.help || ""));
+  if (x.source) el.append(add("p", "src", x.source));
+  if (p.enumLong) {
+    const dl = add("dl", "values");
+    p.enumLong.forEach((v, i) => { if (v.text) dl.append(add("dt", "", p.enum[i]), add("dd", "", v.text)); });
+    if (dl.children.length) el.append(add("h4", "", "The values"), dl);
+  }
+  for (const id of x.concepts || []) {
+    const c = ex.concepts[id];
+    el.append(add("h4", "", c.title), add("p", "", c.text), add("p", "src", c.source));
+  }
+  for (const [id, hint] of x.tips || []) {
+    const pr = ex.principles[id];
+    const tip = add("div", "tip");
+    tip.append(add("h4", "", pr.title), add("p", "", pr.rule), add("p", "hint", `On the AX-Synth: ${hint}`));
+    el.append(tip);
+  }
+  if (x.examples?.length) {
+    const more = add("details", "examples");
+    more.append(add("summary", "", `Examples (${x.examples.length})`));
+    const ul = add("ul", "examples");
+    for (const [, text] of x.examples) ul.append(add("li", "", text));
+    more.append(ul);
+    el.append(more);
+  }
+  if (x.tips?.length || x.examples?.length) {
+    el.append(add("p", "note", "Sound-design notes adapted from Synth Secrets (Sound On Sound); not tested on the AX-Synth."));
+  }
+  document.body.append(el);
+  const r = button.getBoundingClientRect();
+  el.style.left = `${Math.max(8, Math.min(r.left - 12, innerWidth - el.offsetWidth - 16))}px`;
+  const below = innerHeight - r.bottom - 14, above = r.top - 14; // the panel never leaves the window
+  const down = below >= Math.min(el.offsetHeight, 320) || below >= above;
+  el.style.maxHeight = `${Math.min(560, down ? below : above)}px`;
+  el.style.top = `${down ? r.bottom + 6 : r.top - 6 - el.offsetHeight}px`;
+  button.setAttribute("aria-expanded", "true");
+  helpOpen = { el, button };
+  el.focus({ preventScroll: true });
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape" && helpOpen) closeHelp(); });
+addEventListener("scroll", (e) => { if (helpOpen && !helpOpen.el.contains(e.target)) closeHelp(); }, { passive: true, capture: true });
+addEventListener("mousedown", (e) => { if (helpOpen && !helpOpen.el.contains(e.target) && e.target !== helpOpen.button) closeHelp(); });
 
 function section(title, help, gridClass = "grid") {
   const sec = document.createElement("section");
   sec.className = "sec";
+  sec.dataset.key = title; // remembers its "show expert settings" state
   sec.innerHTML = `<h2></h2><p class="help"></p><div class="${gridClass}"></div>`;
   sec.querySelector("h2").textContent = title;
   sec.querySelector("p").textContent = help || "";
@@ -876,6 +957,7 @@ function renderEffects() {
     if (!t || !t.params.length) continue;
     const unit = { mfx: "MFX", chorus: "CHORUS/DELAY", reverb: "REVERB" }[kind];
     const sec = section(`${unit} ${n}: ${t.name}${t.category ? ` (${t.category})` : ""}`, t.description);
+    sec.dataset.key = `effect:${kind}`; // one state per unit, kept across type changes
     const grid = sec.querySelector(".grid");
     for (const path of t.params) {
       const c = makeControl(path);
@@ -897,40 +979,45 @@ function showPanel(id) {
   if (id === "tones") markJump();
 }
 
-// ---------------------------------------------------------------- simple / expert mode
-function expert() {
-  return $("expert").checked;
+// ---------------------------------------------------------------- expert settings, per section
+// (user 2026-12-12, replaces the global Simple/Expert switch): every section that has settings
+// outside the simple selection (model.json "simple") gets a Show/Hide expert settings button.
+// Open sections are remembered per browser by their key (title; effects: the unit). ?expert opens all.
+const SELFTEST = new URLSearchParams(location.search).has("selftest");
+let xOpen;
+try { xOpen = new Set(JSON.parse(localStorage.getItem("axsynth.xopen") || "[]")); } catch { xOpen = new Set(); }
+function setSectionExpert(sec, open) {
+  if (open) xOpen.add(sec.dataset.key); else xOpen.delete(sec.dataset.key);
+  if (!SELFTEST) try { // stored: only what was clicked (not what ?expert opened)
+    const saved = new Set(JSON.parse(localStorage.getItem("axsynth.xopen") || "[]"));
+    if (open) saved.add(sec.dataset.key); else saved.delete(sec.dataset.key);
+    localStorage.setItem("axsynth.xopen", JSON.stringify([...saved]));
+  } catch { /* storage unavailable */ }
+  applyMode();
 }
-let modeShown = null;
 function applyMode() {
-  const simple = !expert();
-  if (modeShown !== null && modeShown !== simple) {
-    // "show expert targets" follows the mode: ticked in expert, unticked in simple
-    for (const cb of document.querySelectorAll("#ctrlpanel input.xt")) { cb.checked = !simple; cb.onchange(); }
-  }
-  modeShown = simple;
-  document.body.classList.toggle("simple", simple);
-  document.body.classList.toggle("expert", !simple);
   for (const sec of document.querySelectorAll("#panels section.sec")) {
-    const items = sec.querySelectorAll(".grid > .ctl, .trow");
-    sec.hidden = simple && items.length > 0 && !sec.querySelector(".grid > .ctl.simple, .trow.simple");
+    const n = sec.querySelectorAll(".grid > .ctl:not(.simple), .trow:not(.simple)").length;
+    let b = sec.querySelector(":scope > button.xbtn");
+    if (!n) { b?.remove(); continue; }
+    if (!b) {
+      b = Object.assign(document.createElement("button"), { type: "button", className: "xbtn" });
+      b.onclick = () => setSectionExpert(sec, !sec.classList.contains("xopen"));
+      sec.querySelector("p.help").after(b);
+    }
+    const open = xOpen.has(sec.dataset.key);
+    sec.classList.toggle("xopen", open);
+    b.textContent = open ? "Hide expert settings" : `Show expert settings (${n})`;
+    b.setAttribute("aria-expanded", String(open));
   }
-  for (const b of tabButtons()) {
-    // expert-only: System, MIDI log, and model tabs without a simple setting
-    const pan = model.panels.find((p) => p.id === b.dataset.panel);
-    const expertOnly = ["system", "log"].includes(b.dataset.panel) ||
-      Boolean(pan && !pan.sections.some((s) => s.params.some((x) => model.params[x].simple))); // Boolean: toggle(x, undefined) would flip
-    b.hidden = simple && expertOnly;
-    b.classList.toggle("tab-expert", expertOnly);
-    b.classList.toggle("tab-simple", !expertOnly);
-  }
-  for (const b of document.querySelectorAll(".tonejump button")) b.hidden = $(b.dataset.sec).hidden;
   markJump();
-  for (const g of $("tabs").querySelectorAll(".tabgroup")) g.hidden = ![...g.querySelectorAll("button")].some((b) => !b.hidden);
-  const current = [...tabButtons()].find((b) => b.classList.contains("active"));
-  if (current && current.hidden) showPanel("common");
-  if (simple && !$("logpanel").hidden) showPanel("common");
-  try { localStorage.setItem("axsynth.expert", expert() ? "1" : "0"); } catch { /* storage unavailable */ }
+}
+// selftest: open or close every section's expert settings
+// (not saved: ?expert and the selftest leave the stored choice alone; effect views count even while their type has no settings)
+function setAllExpert(open) {
+  if (!open) xOpen.clear();
+  else for (const key of [...[...document.querySelectorAll("#panels section.sec")].map((s) => s.dataset.key), "effect:mfx", "effect:chorus", "effect:reverb"]) xOpen.add(key);
+  applyMode();
 }
 
 // ---------------------------------------------------------------- status: routing + changes + summary
@@ -993,7 +1080,7 @@ function updateStatus() {
     const go = Object.assign(document.createElement("button"), { className: "golink", textContent: labelOf(p), title: "Show this setting" });
     go.onclick = () => goToSetting(c.path);
     tr.children[2].append(go);
-    if (tab(panelOf(c.path))?.hidden || (!expert() && !p.simple)) tr.children[0].textContent += " (Expert)";
+    if (!p.simple && !$("panel-controllers").querySelector(`.ctl[data-path="${CSS.escape(c.path)}"]`)) tr.children[0].textContent += " (Expert)";
     tr.children[3].textContent = display(p, c.from, model.waves);
     tr.children[4].textContent = `→ ${display(p, c.to, model.waves)}`;
     const b = document.createElement("button");
@@ -1012,15 +1099,14 @@ function panelOf(path) {
     (/^fm\.pat\.tone\[/.test(path) ? "tones" : model.params[path].union ? "effects" : "common");
 }
 function goToSetting(path) {
-  const notShown = () => setLast(`"${labelOf(model.params[path])}" is an Expert setting: switch to Expert to see it.`);
-  let id = panelOf(path);
-  // Simple mode shows the mod bar / aftertouch Matrix rows on the Controllers tab
-  if (tab(id)?.hidden && $("panel-controllers")?.querySelector(`.ctl[data-path="${CSS.escape(path)}"]`)) id = "controllers";
-  if (tab(id)?.hidden) return notShown();
+  const notShown = () => setLast(`"${labelOf(model.params[path])}" isn't shown in this sound.`);
+  const id = panelOf(path);
   showPanel(id);
   const kind = model.params[path].union?.[0] ?? (id === "effects" ? effectKindOf(path) : null);
   if (kind) setEffectView(kind);
   const row = $(`panel-${id}`).querySelector(`.ctl[data-path="${CSS.escape(path)}"]`);
+  const sec = row?.closest("section.sec");
+  if (row && !row.offsetParent && sec && !sec.classList.contains("xopen")) setSectionExpert(sec, true); // an expert setting: open its section
   if (!row || !row.offsetParent) return notShown();
   row.scrollIntoView({ block: "center" });
   row.querySelector("input, select")?.focus({ preventScroll: true });
@@ -1030,7 +1116,7 @@ function goToSetting(path) {
 addEventListener("focusin", (e) => {
   const row = e.target.closest?.(".ctl");
   $("focushelp")?.remove();
-  if (!row || !e.target.matches(":focus-visible")) return;
+  if (!row || !e.target.matches(":focus-visible") || e.target.matches(".qbtn")) return; // "?" opens the fuller help itself
   const p = model.params[row.dataset.path];
   if (!p?.help) return;
   const tipEl = Object.assign(document.createElement("div"), { id: "focushelp", textContent: p.help, row });
@@ -1327,7 +1413,7 @@ function renderControllers() {
 
   // xt: the section's "show expert targets" box; unticked, Target lists offer OFF … REVERB SEND only
   const xtBox = (sec) => {
-    const cb = Object.assign(document.createElement("input"), { type: "checkbox", className: "xt", checked: expert() });
+    const cb = Object.assign(document.createElement("input"), { type: "checkbox", className: "xt" });
     const box = document.createElement("label");
     box.className = "xtbox";
     box.title = "Ticked: every Matrix Control target. Unticked: only the everyday ones (OFF … REVERB SEND).";
@@ -1340,8 +1426,8 @@ function renderControllers() {
   const add = (grid, path, label, xt = null) => {
     const row = makeControl(path, false, xt ? { choices: () => targetChoices(path, xt.checked) } : {});
     if (!row) return;
-    row.classList.add("simple"); // this tab is part of simple mode
-    if (label) row.querySelector("label").textContent = label;
+    row.classList.add("simple"); // everyday settings: no expert button here
+    if (label) row.querySelector("label").replaceChildren(label, helpButton(path));
     if (xt) { row.classList.add("target"); xt.rows.push(row); }
     ctrlControls.push([path, row.ctl]);
     grid.append(row);
@@ -1570,9 +1656,6 @@ $("copylog").onclick = () => navigator.clipboard.writeText(logEl.textContent);
 $("clearlog").onclick = () => { logEl.textContent = ""; };
 
 for (const t of model.factory) $("slot").add(new Option(`${t.slot}  ${t.name}  (${t.family})`, t.n));
-try { $("expert").checked = localStorage.getItem("axsynth.expert") === "1"; } catch { /* storage unavailable */ }
-if (new URLSearchParams(location.search).has("expert")) $("expert").checked = true;
-$("expert").onchange = applyMode;
 // Light / Dark look (user request 2026-12-09): stored per browser; index.html applies it before first paint
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -1584,6 +1667,14 @@ $("theme").onclick = () => setTheme(document.documentElement.dataset.theme !== "
 renderPanels();
 renderEffects();
 refresh();
+for (const b of tabButtons()) {
+  // tinted: System, MIDI log, and model tabs without a simple setting
+  const pan = model.panels.find((p) => p.id === b.dataset.panel);
+  const expertOnly = ["system", "log"].includes(b.dataset.panel) || Boolean(pan && !pan.sections.some((s) => s.params.some((x) => model.params[x].simple)));
+  b.classList.toggle("tab-expert", expertOnly);
+  b.classList.toggle("tab-simple", !expertOnly);
+}
+if (new URLSearchParams(location.search).has("expert")) setAllExpert(true); // ?expert: every section open
 applyMode();
 // the tone column header sticks just below the (variable-height) page header
 const setHdr = () => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header").offsetHeight}px`);
@@ -1650,13 +1741,19 @@ async function runSelftest() {
   const shown = !cell.querySelector("button.reset").hidden;
   cell.querySelector("button.reset").click();
   res.push(`resetShown=${shown} resetBack=${patch.get(cutoff) === original.get(cutoff)} resetHidden=${cell.querySelector("button.reset").hidden}`);
-  // simple / expert mode
-  $("expert").checked = false; applyMode();
-  const simpleTabs = [...tabButtons()].filter((b) => !b.hidden).map((b) => b.dataset.panel).join(",");
-  const hiddenSecs = document.querySelectorAll("#panels section.sec[hidden]").length;
-  $("expert").checked = true; applyMode();
+  // expert settings per section (user 2026-12-12): closed sections hide every non-simple row; a button toggles one section
+  setAllExpert(false);
+  const xRows = [...document.querySelectorAll("#panels .trow:not(.simple), #panels .grid > .ctl:not(.simple)")];
+  const closedShown = xRows.filter((r) => getComputedStyle(r).display !== "none").map((r) => r.dataset.path || r.textContent.slice(0, 24));
+  const xb = document.querySelector("#panels section.sec .xbtn");
+  xb.click();
+  const xToggle = xb.closest("section").classList.contains("xopen") && /^Hide/.test(xb.textContent);
+  xb.click();
+  const xBack = !xb.closest("section").classList.contains("xopen");
+  setAllExpert(true);
   res.push(`simpleRows=${document.querySelectorAll(".trow.simple").length} simpleCtls=${document.querySelectorAll(".grid > .ctl.simple").length}` +
-           ` simpleTabs=${simpleTabs} hiddenSectionsSimple=${hiddenSecs} hiddenSectionsExpert=${document.querySelectorAll("#panels section.sec[hidden]").length}` +
+           ` xbtns=${document.querySelectorAll("#panels .xbtn").length} xClosedShown=${closedShown.length}${closedShown.length ? `(${closedShown.slice(0, 3).join(",")})` : ""} xToggle=${xToggle}/${xBack}` +
+           ` xOpenShows=${xRows.filter((r) => r.isConnected).every((r) => getComputedStyle(r).display !== "none")}` +
            ` help=${$("panel-help").querySelectorAll("h3").length} helpMentionsMidiOx=${/MIDI-OX|Librarian/.test($("panel-help").textContent)}`);
   // changes + summary + revert
   updateStatus();
@@ -1726,13 +1823,13 @@ async function runSelftest() {
   await wait(50); updateStatus(); closeEdgeEditor();
   res.push(`assign=${patch.get("fm.pat.common.patchOutputAssign")} toneAssignLabels=${$("diagram").querySelectorAll('[data-edit="outAssign"]').length}` +
            ` tabColours=${[...tabButtons()].map((b) => `${b.dataset.panel}:${b.classList.contains("tab-expert") ? "G" : "B"}`).join(",")}`);
-  $("expert").checked = false; applyMode();
-  res.push(`simpleHidesSystemLog=${tab("system").hidden && tab("log").hidden}`);
+  setAllExpert(false);
+  res.push(`tabsAlwaysShown=${[...tabButtons()].every((b) => !b.hidden)}`);
 
-  // --- v1.1 UI checks (still in simple mode here) ---
+  // --- v1.1 UI checks (expert settings closed here) ---
   connected = true;
   sent.length = 0;
-  // controllers: "show expert targets" (unticked in simple mode; the current value 9 stays listed)
+  // controllers: "show expert targets" (starts unticked; the current value 9 stays listed)
   const tpath = "fm.pat.common.matrixControl2Destination1";
   const tsel = () => document.querySelector(`#ctrlpanel .ctl[data-path="${tpath}"] select`);
   const tcb = () => tsel().closest("section").querySelector("input.xt");
@@ -1741,9 +1838,9 @@ async function runSelftest() {
   const simpleList2 = tsel().options.length;
   tcb().checked = true; tcb().onchange();
   const ticked = tsel().options.length;
-  $("expert").checked = true; applyMode();
+  setAllExpert(true);
   const expertList = `${tsel().options.length}/${tcb().checked}`;
-  $("expert").checked = false; applyMode();
+  setAllExpert(false);
   res.push(`xtTargets=${simpleList}|${simpleList2}|${ticked}|${expertList}|back=${tsel().options.length}/${tcb().checked}` +
            ` xtOnlyModAt=${document.querySelectorAll("#ctrlpanel input.xt").length}`);
   // D-Beam: one box for CC01, and one box for a CC without routing
@@ -1785,7 +1882,7 @@ async function runSelftest() {
   await wait(200);
   res.push(`mfxPicker=${mQuiet}/${patch.get(mp)}/sent${sent.length}/block${sent.some((m) => m.startsWith("F0 41 10 00 00 3C 12 1F 00 02 00"))}` +
            ` mfxCats=${model.effects.mfx.categories.map((c) => c.types.length).join(",")}`);
-  // simple mode hides schema-only and raw-32768 effect settings
+  // a closed section hides schema-only and raw-32768 effect settings
   onChange(mp, 5); // SUPER FILTER: has tempo-sync (schema-only) and raw-valued members
   await wait(50);
   const fxCtls = [...effectSections.mfx.querySelectorAll(".ctl")];
@@ -1798,12 +1895,12 @@ async function runSelftest() {
   const firstRow = $("changetable").tBodies[0].rows[0];
   res.push(`changeHeads=${heads} noWhere=${noWhere.length} firstRow=${firstRow ? [...firstRow.cells].slice(0, 3).map((c) => c.textContent).join("|") : "-"}`);
   res.push(`monoNote=${!!document.querySelector("#panel-effects .mononote")}`);
-  // tab groups (user 2026-12-08): Advanced (TMT, Matrix) has no simple setting, so its group hides in simple mode
+  // tab groups (user 2026-12-08): Advanced (TMT, Matrix) has no simple setting; groups never hide now
   const grpShown = () => [...$("tabs").querySelectorAll(".tabgroup")].map((g) => `${g.getAttribute("aria-label") || "?"}:${g.hidden ? 0 : 1}`).join(",");
   const grpSimple = grpShown();
-  $("expert").checked = true; applyMode();
+  setAllExpert(true);
   const grpExpert = grpShown();
-  $("expert").checked = false; applyMode();
+  setAllExpert(false);
   tab("help").click();
   res.push(`tabGroups=${grpSimple}|${grpExpert} helpTab=${!$("panel-help").hidden && tab("help").classList.contains("active")}`);
   // Tones "Jump to": every visible button has a visible section; a click scrolls there and marks it
@@ -1871,7 +1968,6 @@ async function runSelftest() {
   res.push(`undoType=${undoType}/${mfxBlock.length}/${allTemp} redoType=${patch.get(mt) !== m0} nameCtrlZ=${nameIgnored}`);
   // critique fixes (2026-12-11): Changes-table jump reaches every setting shown in expert mode
   // (count of misses, first misses listed), focus help follows focus and goes when its row does
-  $("expert").checked = true; applyMode();
   const gpaths = [...new Set([...document.querySelectorAll("#panels .ctl[data-path]")].filter((r) => !r.closest("#ctrlpanel")).map((r) => r.dataset.path))];
   const gbad = gpaths.filter((path) => { goToSetting(path); return document.activeElement?.closest(".ctl")?.dataset.path !== path; });
   const fhRow = document.querySelector(`#panel-effects .ctl[data-path^="fm.pat.mfx."] input[type=range]`);
@@ -1881,8 +1977,21 @@ async function runSelftest() {
   await new Promise((r) => setTimeout(r)); // the MutationObserver that drops the popover runs after this task
   const fhLeft = !!$("focushelp");
   renderEffects();
+  // "?" help (user 2026-12-12): a simple setting shows just its explanation; FXM depth adds Roland's concept, a tip and examples
+  const qLevel = document.querySelector('#panel-common .ctl[data-path="fm.pat.common.patchLevel"] .qbtn');
+  qLevel.click();
+  const lvlSections = document.querySelectorAll(".helppanel h4").length, lvlLead = document.querySelector(".helppanel p.lead")?.textContent.length > 0;
+  const qFxm = [...document.querySelectorAll("#panel-tones .trow")].find((r) => r.querySelector(".qbtn") && /FXM depth/i.test(r.textContent))?.querySelector(".qbtn");
+  qFxm.click();
+  const fxmSections = document.querySelectorAll(".helppanel h4").length, onePanel = document.querySelectorAll(".helppanel").length === 1;
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const qbtns = document.querySelectorAll(".qbtn").length, helpClosed = !document.querySelector(".helppanel");
+  document.querySelector('#panel-common .ctl[data-path="fm.pat.common.patchLevel"] > label').click(); // the name itself opens nothing
+  const nameClick = !document.querySelector(".helppanel");
+  const ctlQ = document.querySelectorAll("#panel-controllers .ctl .qbtn").length;
+  res.push(`qhelp=${lvlSections}/${lvlLead}/${fxmSections}/${onePanel}/${helpClosed}/${nameClick} qbtns=${qbtns} ctlQ=${ctlQ}`);
   // Roland's "NN:" prefixes dropped: do two different raw values now share one label in a list?
-  const dupLists = Object.keys(model.params).filter((path) => model.params[path].enum && !isAssign(path) && model.params[path].control !== "effectType")
+  const dupLists = Object.keys(model.params).filter((path) => model.params[path].enum && !model.params[path].hidden && !isAssign(path) && model.params[path].control !== "effectType")
     .filter((path) => { const l = choiceList(path).map(([, t]) => t); return new Set(l).size !== l.length; });
   // Store: starts at "Choose a slot…" with Store disabled; Changes-summary Send disabled offline
   lastSlot = null;
@@ -1898,4 +2007,4 @@ async function runSelftest() {
   connected = false;
   log(`SELFTEST ${res.join(" ")}`);
 }
-if (new URLSearchParams(location.search).has("selftest")) runSelftest().catch((e) => log(`SELFTEST ERROR ${e.stack}`));
+if (SELFTEST) runSelftest().catch((e) => log(`SELFTEST ERROR ${e.stack}`));

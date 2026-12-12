@@ -109,7 +109,8 @@ out.routing = Object.fromEntries(cases.a8e.map((rel) => [rel, routing(Patch.from
   p.set("fm.pat.cho.chorusOutputSelect", 2);
   const choFed = routing(p).filter((r) => r.unit === "reverb").map((r) => r.level);
   const setupOff = routing(p, { reverbSwitch: 0 }).filter((r) => r.unit === "reverb").map((r) => r.level);
-  out.routingCases = { silent, toneFed, choFed, setupOff };
+  const choWhere = [0, 1, 2].map((v) => { p.set("fm.pat.cho.chorusOutputSelect", v); const c = signalPath(p).chorus; return [c.toMain, c.toReverb]; });
+  out.routingCases = { silent, toneFed, choFed, setupOff, choWhere };
 }
 if (cases.backup) {
   const msgs = sx.splitSysex(bytes(cases.backup));
@@ -194,6 +195,31 @@ if (cases.backup) {
     };
   }
   out.restoreType = results;
+}
+
+// hidden values (user 2026-12-12): not shown, but still stored, sent, saved and reset on a type change
+{
+  const ts = "fm.pat.mfx.superFilter-rateNote", tp = model.params[ts];
+  const p = Patch.initial(model);
+  p.changeEffectType("mfx", 5);
+  p.set(ts, tp.default === tp.range[0] ? tp.range[1] : tp.range[0], false);
+  const edited = p.get(ts);
+  const msgs = p.changeEffectType("mfx", 5);
+  const q = Patch.initial(model);
+  q.set("fm.pat.tone[2].waveGroupType", 0, false);
+  q.set("fm.pat.mfx.mfxOutputAssign", 1, false);
+  const tmpl = bytes("original-roland-files/Script/A8EE/InitialData.a8e");
+  const back = Patch.fromA8e(model, q.toA8e(tmpl));
+  const sent = sx.patchMessages(model, q.blocks).map(sx.hex);
+  const cos = model.params["fm.pat.cho.chorusOutputSelect"];
+  out.hiddenValues = {
+    tempoSyncReset: [edited !== tp.default, p.get(ts) === tp.default, sx.hex(msgs[0].data) === sx.hex(p.blocks.mfx)],
+    savedInA8e: [back.get("fm.pat.tone[2].waveGroupType"), back.get("fm.pat.mfx.mfxOutputAssign")],
+    inWholeSend: sent.join() === sx.patchMessages(model, back.blocks).map(sx.hex).join() &&
+                 sent.join() !== sx.patchMessages(model, Patch.initial(model).blocks).map(sx.hex).join(),
+    diffOfHiddenOnly: q.diff(Patch.initial(model)).map((d) => d.path),
+    chorusSelect: [[0, 1, 2].map((r) => display(cos, r)), options(cos)],
+  };
 }
 
 // copy a tone: whole tone block + its TMT key/velocity range, not its ON/OFF switch

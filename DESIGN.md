@@ -163,7 +163,7 @@ A near-monochrome print palette with one hot foundry orange that means "live".
 - **Orange Ink** (#b03600): the orange when it has to be text: a changed setting's label, the "Now" column in Changes, routing warnings, the reset glyph, the warning triangle on a tab, the busy verify line, the text caret.
 
 ### Neutral
-- **Ink** (#0d0d0d): all primary text, header and section rules, focus outline, the connected status pill, Simple/Expert active segment, the selected diagram node, and the diagram's flowing arrows (the diagram's flow colour is ink by design).
+- **Ink** (#0d0d0d): all primary text, header and section rules, focus outline, the connected status pill, the selected diagram node, and the diagram's flowing arrows (the diagram's flow colour is ink by design).
 - **Muted Ink** (#57564f): Expert setting labels, help text, captions, disabled text, "Before" values.
 - **Paper** (#fafaf8): page ground, header, footer, dialogs, popovers, the readout.
 - **White Field** (#ffffff): Simple settings, inputs and buttons, tone column heads, notes, the log.
@@ -179,7 +179,7 @@ A near-monochrome print palette with one hot foundry orange that means "live".
 ### Named Rules
 **The One Live Colour Rule.** Foundry orange marks only what is live or changed: a value's extent, a changed setting, the current target, the action that sends sound. If it is not live, it is ink or grey.
 
-**The Simple-on-White Rule.** A Simple setting is a white field with a hairline border; an Expert setting is the warm grey tint with no border and a muted label. Never swap or merge the two; in Expert mode both are visible side by side and the difference must still read.
+**The Simple-on-White Rule.** A Simple setting is a white field with a hairline border; an Expert setting is the warm grey tint with no border and a muted label. Never swap or merge the two; when a section shows its expert settings both are visible side by side and the difference must still read.
 
 ## Typography
 
@@ -205,7 +205,7 @@ A near-monochrome print palette with one hot foundry orange that means "live".
 
 ## Layout
 
-A sticky two-row header (paper, closed by a 1px ink rule): row one is connection, sound name, Start from, Keep, separated by hairline group dividers; row two is the Simple/Expert switch, grouped tabs and, right-aligned, live toggle, verify line and the orange Send. Content runs full width with a 20px gutter; each section opens with a 1px ink top rule (the first section omits it, the header rule already opens the page) and 14px/22px vertical padding. Settings sit in an auto-fill grid (minimum 290px columns, 6px row / 12px column gap); each setting is a four-track row: label, control, value, reset. The Tones tab is a 200px label column plus four equal tone columns under a sticky column header; the Controllers grid is two columns, max 960px. A fixed paper status bar closes the page: MIDI OUT/IN lights (8px dots, rule grey, orange for 90ms on activity), the last change and whether it was sent, undo/redo buttons (drawn undo arrow, mirrored for redo), the last change (undo names what came back), the send-and-check result, a one-line safety note (full text in its tooltip; ellipsized when narrow) and the Light/Dark button; content keeps 80px bottom padding above it.
+A sticky two-row header (paper, closed by a 1px ink rule): row one is connection, sound name, Start from, Keep, separated by hairline group dividers; row two is the grouped tabs and, right-aligned, live toggle, verify line and the orange Send. Content runs full width with a 20px gutter; each section opens with a 1px ink top rule (the first section omits it, the header rule already opens the page) and 14px/22px vertical padding. Settings sit in an auto-fill grid (minimum 290px columns, 6px row / 12px column gap); each setting is a four-track row: label, control, value, reset. The Tones tab is a 200px label column plus four equal tone columns under a sticky column header; the Controllers grid is two columns, max 960px. A fixed paper status bar closes the page: MIDI OUT/IN lights (8px dots, rule grey, orange for 90ms on activity), the last change and whether it was sent, undo/redo buttons (drawn undo arrow, mirrored for redo), the last change (undo names what came back), the send-and-check result, a one-line safety note (full text in its tooltip; ellipsized when narrow) and the Light/Dark button; content keeps 80px bottom padding above it.
 
 Responsive: at 1100px or below (or under 820px tall) the tone header stops being sticky, the tone label column drops to 110px and cell values size to their digits; at 900px the label column is 120px. The working range is 1280-1920px and it stays usable around 900px. Spacing rhythm is 4 / 8 / 12 / 20px with 6px and 10px used inside dense rows.
 
@@ -241,8 +241,8 @@ Plain and printed: white with an edge border, weight 600.
 - **Two-step picker:** a smaller category select (12.5px, 600, muted, on paper) above the item select.
 
 ### Navigation
-- **Tabs:** plain words, weight 600, no box; hover shows a 3px edge underline, the active tab a 3px orange underline. Expert-only tabs sit on the tint in muted ink. Tabs are grouped under tracked captions (Sound, Advanced, Tools); the help tab is a bold "?". A tab with a routing problem carries the drawn warning triangle in orange ink.
-- **Simple/Expert switch:** a two-segment control in an ink frame, tracked uppercase 11px; the active segment is ink with white text.
+- **Tabs:** plain words, weight 600, no box; hover shows a 3px edge underline, the active tab a 3px orange underline. Tabs without everyday settings (TMT, Matrix, System, MIDI log) sit on the tint in muted ink. Tabs are grouped under tracked captions (Sound, Advanced, Tools); the help tab is a bold "?". A tab with a routing problem carries the drawn warning triangle in orange ink.
+- **Show expert settings (user 2026-12-12):** each section with expert settings has a small button under its description, "Show expert settings (n)" on the tint, "Hide expert settings" plain when open. It replaced the global Simple/Expert switch; every tab is always visible, and a section with only expert settings (TMT, Matrix) shows its heading, description and the button.
 - **Jump-to bar:** pill buttons with hairline borders; the current target is orange.
 
 ### Setting row (signature control)
@@ -254,6 +254,7 @@ Plain and printed: white with an edge border, weight 600.
 - **Changed:** orange border, label bold in orange ink, and a circular reset button (orange ring, drawn undo arrow) that fills orange on hover. The reset slot is always reserved so rows do not jump.
 - **Level/send settings:** a fader: the axis is 4px instead of 2px.
 - **Play group (Common):** the six settings reached for most (Level, Pan, Octave shift, Mono/poly, Legato, Legato retrigger) come first in larger rows (58px, 15px labels, 24px numerals, longer axes); the rest of PATCH COMMON follows as "Tuning and voices".
+- **Help "?" (user 2026-12-12):** a drawn question-mark icon (muted, ink on hover/open) after each setting's name, one per row on the Tones tab. It opens one help panel at a time (paper, 1px ink border, 2px corners, popover shadow, max 460px wide, scrolls): the plain name as heading with Roland's name below it in small caps, the explanation, the manual page in muted small type, then, only where the knowledge base has more, sections separated by hairlines: the values, Roland's concept text, sound-design tips (explanation, then "On the AX-Synth: …" in semibold) and Synth Secrets examples, with a muted note on where the advice comes from. Esc, the close button or a click outside closes it; focus returns to the "?".
 - **Tab row:** below 1600px the group captions (SOUND/ADVANCED/TOOLS) give way to thin dividers and tighter tabs; below 1000px the tabs take their own full-width row. The row scrolls sideways rather than wrapping, and the active tab scrolls into view.
 - **Plain names:** Tones sections are headed in plain words ("Filter", "Amp envelope") with Roland's title after them in small muted type; the patch-wide offsets read Filter cutoff, Resonance, Attack, Release, Touch response; list items drop Roland's number prefixes except wave and MFX numbers (Roland's lists use them).
 

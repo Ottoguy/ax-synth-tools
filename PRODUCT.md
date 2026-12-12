@@ -16,7 +16,7 @@ A browser-based sound editor for the AX-Synth that replaces Roland's discontinue
 
 ## Positioning
 
-It exposes every parameter of Roland's own editor (decoded from Roland's data files and verified against the hardware), yet leads with a Simple mode of the settings that matter, explains each setting in plain words, shows the effect routing as a live signal-path diagram, and makes every edit reversible. Free, open source, runs without installation (online or as a small download).
+It exposes every parameter of Roland's own editor (decoded from Roland's data files and verified against the hardware), yet leads with the settings that matter (each section can show its expert settings), explains each setting in plain words, shows the effect routing as a live signal-path diagram, and makes every edit reversible. Free, open source, runs without installation (online or as a small download).
 
 ## Operating Context
 
@@ -28,13 +28,13 @@ It exposes every parameter of Roland's own editor (decoded from Roland's data fi
 
 - Static web app, vanilla JavaScript ES modules, no build step, no dependencies, no network calls beyond loading the page; works offline from the download zip (Windows launcher, Python launcher).
 - About 1,840 parameters generated from Roland's data (model.json); labels and help texts come from Roland's manuals.
-- Existing structure decided by the user (2026-12-08): 2-row header; tabs grouped Sound (Common, Tones 1–4, Controllers, Effects) / Advanced (TMT, Matrix) / Tools (Changes, System, MIDI log) plus a "?" Start-here page; four tones shown side by side in columns with "edit together"; a Tones "Jump to" bar; an Effects signal-path diagram with clickable values; Simple/Expert mode.
+- Existing structure decided by the user (2026-12-08): 2-row header; tabs grouped Sound (Common, Tones 1–4, Controllers, Effects) / Advanced (TMT, Matrix) / Tools (Changes, System, MIDI log) plus a "?" Start-here page; four tones shown side by side in columns with "edit together"; a Tones "Jump to" bar; an Effects signal-path diagram with clickable values; everyday settings first, a Show expert settings button per section.
 - Safety behaviour is fixed: confirmations for destructive actions, backup before storing, read-back verification.
 
 ## Brand Commitments
 
 - Name: "AX-Synth Web Editor"; not affiliated with Roland (stated in the README).
-- Simple and Expert settings must stay clearly distinguishable in both modes (user 2026-12-08: the idea is binding, the earlier beige/leaf-green colours are not).
+- Simple and Expert settings must stay clearly distinguishable when a section shows both (user 2026-12-08: the idea is binding, the earlier beige/leaf-green colours are not).
 - Voice: plain, friendly English for non-experts; Roland's parameter names kept as labels, explained in tooltips/help.
 
 ## Evidence on Hand

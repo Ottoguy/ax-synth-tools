@@ -38,12 +38,6 @@
     </div>
     <!-- row 2: tabs, then sending -->
     <div class="row tabrow">
-      <label class="modeswitch" title="Simple mode shows the easy settings only. Expert mode shows every parameter of Roland's AX-Synth Editor.">
-        <span class="lbl simple-lbl">Simple</span>
-        <input id="expert" type="checkbox">
-        <span class="track"><span class="knob"></span></span>
-        <span class="lbl expert-lbl">Expert</span>
-      </label>
       <nav id="tabs"></nav>
       <div class="sendctl">
         <label class="check livebox" title="Send every change immediately while you edit"><input id="live" type="checkbox" checked> Send changes live</label>
@@ -132,8 +126,8 @@
         <li><b>Like in a DAW</b>: double-click a slider to set its default value; click its number to type a value (Enter sets it, Esc cancels);
             Shift+drag a slider for fine steps; after clicking a slider, the mouse wheel moves it one step (Shift+wheel: ten), and so do the arrow keys.
             Settings with a middle (pan, tune, offsets) fill from the middle outwards.</li>
-        <li>Hover over a setting's name to see what it does (and Roland's exact name for it). Levels and sends (how loud something is, or how much goes to the chorus/reverb) have a thicker slider, like a mixer fader.</li>
-        <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings (on the lighter fields). Expert adds every other setting (on the darker fields).</li>
+        <li>Click the <b>?</b> after a setting's name for what it does; for the more advanced settings it also explains how they work and gives sound-design tips. Hovering over the <b>?</b> shows the short version (and Roland's exact name for it). Levels and sends (how loud something is, or how much goes to the chorus/reverb) have a thicker slider, like a mixer fader.</li>
+        <li><b>Show expert settings</b> (under a section's heading): each section shows the everyday settings (on the lighter fields). The button adds the section's other settings (on the darker fields); the editor remembers which sections you opened.</li>
         <li><b>Dark / Light</b> (the small button at the bottom right): switches between the light and the dark look. The editor remembers your choice.</li>
       </ul>
 
@@ -159,7 +153,7 @@
         <li>"AX-Synth not found": another program still uses the synth, or it's off or unplugged. Close the other program and click Connect again.</li>
         <li>Edge never asked about MIDI: click the lock icon in the address bar → Site permissions → MIDI devices → Allow, then reload.</li>
         <li>Can't hear an effect? The diagram and the warning lines on the <b>Effects</b> tab show why (the tab shows a warning sign).</li>
-        <li>Anything else: switch to <b>Expert</b>, open the <b>MIDI log</b> tab, click <b>Copy log</b>, and send it along with a description.</li>
+        <li>Anything else: open the <b>MIDI log</b> tab, click <b>Copy log</b>, and send it along with a description.</li>
       </ul>
     </section>
   </template>
