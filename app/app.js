@@ -644,11 +644,11 @@ function renderTones(div) {
   jump.className = "tonejump";
   jump.setAttribute("aria-label", "Tone sections");
   jump.innerHTML = `<span class="cap">Jump to</span>`;
-  head.append(jump);
-  div.append(head, copyToneBar());
+  head.prepend(jump); // order (user 2026-12-12): Copy a tone, Jump to, Edit together + tone headers
+  div.append(copyToneBar(), head);
   for (const s of TONE_PANELS[0].sections) {
     if (!s.params.length) continue;
-    const sec = toneTable(TONE_HEAD[s.id] || s.title, s.help, s.params);
+    const sec = toneTable(TONE_HEAD[s.id] || s.title, s.help, s.params, s.id === "tone.lfo" ? "LFO" : null);
     if (TONE_HEAD[s.id] && TONE_HEAD[s.id].toLowerCase() !== s.title.toLowerCase()) sec.querySelector("h2").append(" ", Object.assign(document.createElement("span"), { className: "aka", textContent: s.title }));
     sec.id = `tsec-${s.id}`;
     div.append(sec);
@@ -679,7 +679,8 @@ function markJump() {
   for (const b of document.querySelectorAll(".tonejump button")) b.classList.toggle("here", b === current);
 }
 
-function toneTable(title, help, tone0Paths) {
+// pair: settings x[0]/x[1] share one row, as two subcolumns per tone named `${pair} 1/2` (the two LFOs, user 2026-12-12)
+function toneTable(title, help, tone0Paths, pair = null) {
   const sec = section(title, help, "tonegrid");
   // the label column holds only heading + button (user 2026-12-12): the description opens from a "?"
   if (help) {
@@ -687,18 +688,31 @@ function toneTable(title, help, tone0Paths) {
     sec.querySelector("h2").append(" ", helpButton(null, `${title}\n\n${help}`, () => ({ title, aka: sec.querySelector("h2 .aka")?.textContent, lead: help })));
   }
   const grid = sec.querySelector(".tonegrid");
+  if (pair) {
+    const head = document.createElement("div");
+    head.className = "trow simple pairhead";
+    head.append(document.createElement("div"));
+    for (let t = 0; t < 4; t++) head.append(Object.assign(document.createElement("div"), { className: `pair col${t}`, innerHTML: `<span>${pair} 1</span><span>${pair} 2</span>` }));
+    grid.append(head);
+  }
   for (const path0 of tone0Paths) {
     const p = model.params[path0];
-    if (p.control === "text") continue;
+    if (p.control === "text" || (pair && path0.endsWith("[1]"))) continue;
+    const twin = pair && path0.endsWith("[0]") ? path0.replace(/\[0\]$/, "[1]") : null;
     const row = document.createElement("div");
     row.className = "trow" + (p.simple ? " simple" : "") + (p.level ? " level" : "");
     const label = document.createElement("div");
     label.className = "rowlabel";
-    label.textContent = labelOf(p);
+    label.textContent = twin ? labelOf(p).replace(/ 1$/, "") : labelOf(p);
     label.append(helpButton(path0, `${p.label}\n\n${p.help}`));
     row.append(label);
     for (let t = 0; t < 4; t++) {
-      const c = makeControl(tonePath(path0, t), true);
+      let c = makeControl(tonePath(path0, t), true);
+      if (twin) {
+        const box = Object.assign(document.createElement("div"), { className: "pair cell" }); // "cell": OFF tones fade
+        box.append(c, makeControl(tonePath(twin, t), true));
+        c = box;
+      }
       c.classList.add(`col${t}`);
       row.append(c);
     }
