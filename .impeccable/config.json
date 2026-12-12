@@ -10,7 +10,7 @@
           "app/index.html"
         ],
         "createdAt": "2026-12-08T14:19:17.240Z",
-        "reason": "Claude design call 2026-12-08: the h1 is the app name in the compact toolbar (chrome, 18px, no room at 1400px); content headings carry the scale (h2 17.5 / h3 15 / body 14)"
+        "reason": "Claude design call 2026-12-08, sizes updated 2026-12-11: the h1 is the app name in the compact toolbar (chrome, 20px); the editor's content headings carry the scale (section h2 20 / body 14); the 15/17px sizes the static scan measures are the Help page inside <template id=helptext>, where weight separates the levels"
       }
     ]
   }

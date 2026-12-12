@@ -15,12 +15,13 @@
     <div class="row bar">
       <h1 title="AX-Synth Web Editor">AX-Synth Editor</h1>
       <div class="group conn">
-        <span id="status" class="status off">Not connected</span>
+        <span id="status" class="status off" role="status">Not connected</span>
         <button id="connect" class="primary">Connect</button>
         <button id="read" disabled title="Read the sound currently playing on the synth (its working copy)">Read</button>
       </div>
       <div class="group">
-        <label class="namefield" title="The sound's name (12 characters)"><input id="name" maxlength="12" size="14" spellcheck="false" aria-label="Sound name"></label>
+        <span class="cap">Name</span>
+        <label class="namefield" title="The sound's name (up to 12 characters)"><input id="name" maxlength="12" size="14" spellcheck="false" aria-label="Sound name"></label>
       </div>
       <div class="group">
         <span class="cap">Start from</span>
@@ -45,8 +46,6 @@
       </label>
       <nav id="tabs"></nav>
       <div class="sendctl">
-        <button id="theme" class="themebtn" type="button" title="Switch between the light and the dark look">Dark</button>
-        <span class="verify"></span>
         <label class="check livebox" title="Send every change immediately while you edit"><input id="live" type="checkbox" checked> Send changes live</label>
         <button id="send" class="sendbig" disabled
           title="Replaces the sound the synth is playing right now with this one, then reads it back and checks it arrived. Never changes your stored sounds.">Send whole sound + check</button>
@@ -58,9 +57,16 @@
     <div class="row"><button id="copylog">Copy log</button><button id="clearlog">Clear</button></div>
     <pre id="log"></pre>
   </section>
-  <footer>
-    Edits go to the synth's <b>working copy</b> (the sound playing now; switching sounds on the synth discards it).
-    Only <b>Store in synth slot…</b> changes a stored sound, and only after asking. System settings are never changed.
+  <!-- status bar: MIDI activity, the last change and whether it was sent, the safety rule in one line -->
+  <footer class="statusbar">
+    <span class="midi" title="MIDI activity: OUT lights when the editor sends to the synth, IN when the synth sends (also when you play)">
+      <i id="led-out" class="led"></i>OUT <i id="led-in" class="led"></i>IN</span>
+    <button id="undo" class="histbtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+    <button id="redo" class="histbtn redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled></button>
+    <span id="lastsent" class="lastsent"></span>
+    <span class="verify" role="status"></span>
+    <span class="safety" title="Edits go to the synth's working copy (the sound playing now; switching sounds on the synth discards it). Only Store in synth slot… changes a stored sound, and only after asking. System settings are never changed.">Edits go to the <b>working copy</b> · only <b>Store</b> changes a stored sound</span>
+    <button id="theme" class="themebtn" type="button" title="Switch between the light and the dark look">Dark</button>
   </footer>
   <dialog id="confirm">
     <h2 id="confirm-title"></h2>
@@ -87,7 +93,7 @@
       on this synth yet: switch it off and on, then choose that slot under <b>Start from</b> and click <b>Load</b> to confirm.</p>
     <p id="store-result" class="verify"></p>
     <div class="buttons">
-      <button id="store-cancel">Close</button>
+      <button id="store-cancel">Cancel</button>
       <button id="store-go" class="danger" disabled>Store in slot</button>
     </div>
   </dialog>
@@ -123,14 +129,19 @@
         <li><b>Controllers</b>: what the modulation bar, D-Beam, ribbon and aftertouch knob do in this sound (targets and amounts). Tick <b>show expert targets</b> to list every possible target, not only the everyday ones.</li>
         <li><b>Effects</b>: one multi-effect (MFX), a chorus/delay and a reverb. The diagram at the top shows how the sound flows through them;
             arrows in the text colour carry sound, grey ones don't; dotted arrows have the value 0; thicker = higher value. The MFX type is also picked in two steps: a category (Delay, Chorus &amp; flanger, Drive &amp; dynamics, …), then the type.</li>
-        <li>Hover over a setting's name to see what it does. A small dot before a name marks levels and sends (how loud something is, or how much goes to the chorus/reverb).</li>
+        <li><b>Like in a DAW</b>: double-click a slider to set its default value; click its number to type a value (Enter sets it, Esc cancels);
+            Shift+drag a slider for fine steps; after clicking a slider, the mouse wheel moves it one step (Shift+wheel: ten), and so do the arrow keys.
+            Settings with a middle (pan, tune, offsets) fill from the middle outwards.</li>
+        <li>Hover over a setting's name to see what it does (and Roland's exact name for it). Levels and sends (how loud something is, or how much goes to the chorus/reverb) have a thicker slider, like a mixer fader.</li>
         <li><b>Simple / Expert</b> (the switch at the top): Simple shows the easy settings (on the lighter fields). Expert adds every other setting (on the darker fields).</li>
-        <li><b>Dark / Light</b> (the button at the top right): switches between the light and the dark look. The editor remembers your choice.</li>
+        <li><b>Dark / Light</b> (the small button at the bottom right): switches between the light and the dark look. The editor remembers your choice.</li>
       </ul>
 
       <h3>4. Undo, and make sure the synth has it</h3>
       <ul>
+        <li><b>Ctrl+Z</b> (or the ↶ button in the bottom bar) undoes your last change, <b>Ctrl+Y</b> (Ctrl+Shift+Z, or ↷) redoes it; the bar names what came back. Loading another sound starts a fresh history.</li>
         <li>A changed setting turns orange and shows a small <b>reset arrow</b>: click it to go back to the value you started from.</li>
+        <li>The bar at the bottom shows your last change and whether it reached the synth; its <b>OUT</b> / <b>IN</b> lights blink when MIDI goes to or comes from the synth.</li>
         <li>The <b>Changes</b> tab lists everything you changed (which tab and section it's on, before and now), with <b>Revert all</b> and a summary at the bottom.</li>
         <li><b>Send whole sound + check</b> (top right) replaces the sound the synth is playing right now with exactly what you see, then reads it back and shows a check mark when the synth has it exactly. Use it whenever you're unsure what the synth has.</li>
       </ul>

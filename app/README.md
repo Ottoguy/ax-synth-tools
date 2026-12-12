@@ -34,7 +34,7 @@ The **?** button (*Start here*) at the end of the tabs explains everything in a 
    - *Tones 1–4*: the up to four layers, side by side. Waves are picked by category, then wave.
    - *Controllers*: what the mod bar, D-Beam, ribbon and aftertouch knob do.
    - *Effects*: MFX (picked by category, then type), chorus/delay and reverb, with a diagram.
-3. **Undo:** the ↺ next to any changed setting, or the *Changes* tab (every change with its tab and section, before and now; *Revert all*).
+3. **Undo:** Ctrl+Z / Ctrl+Y, the ↺ next to any changed setting, or the *Changes* tab (every change with its tab and section, before and now; *Revert all*).
 4. **Keep it:**
    - *Save .a8e* saves a file on your computer.
    - *Store in synth slot…* stores it inside the synth. This replaces the sound in that slot; it asks first and can download the old one as a backup.

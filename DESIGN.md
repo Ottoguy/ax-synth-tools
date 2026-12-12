@@ -205,7 +205,7 @@ A near-monochrome print palette with one hot foundry orange that means "live".
 
 ## Layout
 
-A sticky two-row header (paper, closed by a 1px ink rule): row one is connection, sound name, Start from, Keep, separated by hairline group dividers; row two is the Simple/Expert switch, grouped tabs and, right-aligned, live toggle, verify line and the orange Send. Content runs full width with a 20px gutter; each section opens with a 1px ink top rule (the first section omits it, the header rule already opens the page) and 14px/22px vertical padding. Settings sit in an auto-fill grid (minimum 320px columns, 6px row / 12px column gap); each setting is a four-track row: label, control, value, reset. The Tones tab is a 200px label column plus four equal tone columns under a sticky column header; the Controllers grid is two columns, max 960px. A fixed paper footer carries the safety note; content keeps 80px bottom padding above it.
+A sticky two-row header (paper, closed by a 1px ink rule): row one is connection, sound name, Start from, Keep, separated by hairline group dividers; row two is the Simple/Expert switch, grouped tabs and, right-aligned, live toggle, verify line and the orange Send. Content runs full width with a 20px gutter; each section opens with a 1px ink top rule (the first section omits it, the header rule already opens the page) and 14px/22px vertical padding. Settings sit in an auto-fill grid (minimum 290px columns, 6px row / 12px column gap); each setting is a four-track row: label, control, value, reset. The Tones tab is a 200px label column plus four equal tone columns under a sticky column header; the Controllers grid is two columns, max 960px. A fixed paper status bar closes the page: MIDI OUT/IN lights (8px dots, rule grey, orange for 90ms on activity), the last change and whether it was sent, undo/redo buttons (drawn undo arrow, mirrored for redo), the last change (undo names what came back), the send-and-check result, a one-line safety note (full text in its tooltip; ellipsized when narrow) and the Light/Dark button; content keeps 80px bottom padding above it.
 
 Responsive: at 1100px or below (or under 820px tall) the tone header stops being sticky, the tone label column drops to 110px and cell values size to their digits; at 900px the label column is 120px. The working range is 1280-1920px and it stays usable around 900px. Spacing rhythm is 4 / 8 / 12 / 20px with 6px and 10px used inside dense rows.
 
@@ -221,7 +221,7 @@ Flat. Depth is made by ink rules, hairlines and the white-versus-tint field diff
 
 ## Shapes
 
-Nearly square: every field, button, panel, dialog and popover has a 2px corner. Round forms are reserved for things that are a point or a token: the slider thumb, the reset button and the popover close button are circles; status, tone ON/OFF and Jump-to buttons are full pills (999px); levels and sends carry a 6px ink dot before their name. Lines are 1px (ink for structure, hairline for division, edge for control borders); the active tab is a 3px inset underline. Icons are drawn SVG masks in currentColor (undo arrow, warning triangle, send arrow, check, cross, select chevron), never font glyphs. The signal-path diagram's boxes follow the same 2px corner.
+Nearly square: every field, button, panel, dialog and popover has a 2px corner. Round forms are reserved for things that are a point or a token: the slider thumb, the reset button and the popover close button are circles; status, tone ON/OFF and Jump-to buttons are full pills (999px); levels and sends are faders: a 4px axis instead of 2px. Lines are 1px (ink for structure, hairline for division, edge for control borders); the active tab is a 3px inset underline. Icons are drawn SVG masks in currentColor (undo arrow, warning triangle, send arrow, check, cross, select chevron), never font glyphs. The signal-path diagram's boxes follow the same 2px corner.
 
 ## Components
 
@@ -247,10 +247,15 @@ Plain and printed: white with an edge border, weight 600.
 
 ### Setting row (signature control)
 - **Simple:** white field, hairline border, ink label. **Expert:** tint, no border, muted label. Schema-only members are italic.
-- **Slider:** a 2px hairline axis filled orange up to the value, a 14px orange thumb ringed in 1.5px ink that grows 1.25x on hover and drag.
-- **Value:** Archivo numeral, right-aligned, weight following the value.
+- **Slider:** a 2px hairline axis filled orange from its zero to the value (the left end, or the middle for bipolar settings such as pan, tune and offsets, so a setting at 0 shows no orange); long numeric value lists (pan, ±dB, note names) are sliders too, with the label as value; a 14px orange thumb ringed in 1.5px ink that grows 1.25x on hover and drag.
+- **Value:** Archivo numeral, right-aligned, weight following the value (for bipolar settings, the distance from 0). Click it to type a value (an inline field in the same slot).
+- **Labels:** Roland's ALL-CAPS names in sentence case (acronyms such as MFX, TVF, LFO stay); the exact name is in the tooltip.
+- **Tone columns:** a switched-off tone's cells fade to 60% and come back on hover or focus.
 - **Changed:** orange border, label bold in orange ink, and a circular reset button (orange ring, drawn undo arrow) that fills orange on hover. The reset slot is always reserved so rows do not jump.
-- **Level/send settings:** a 6px ink dot before the label.
+- **Level/send settings:** a fader: the axis is 4px instead of 2px.
+- **Play group (Common):** the six settings reached for most (Level, Pan, Octave shift, Mono/poly, Legato, Legato retrigger) come first in larger rows (58px, 15px labels, 24px numerals, longer axes); the rest of PATCH COMMON follows as "Tuning and voices".
+- **Tab row:** below 1600px the group captions (SOUND/ADVANCED/TOOLS) give way to thin dividers and tighter tabs; below 1000px the tabs take their own full-width row. The row scrolls sideways rather than wrapping, and the active tab scrolls into view.
+- **Plain names:** Tones sections are headed in plain words ("Filter", "Amp envelope") with Roland's title after them in small muted type; the patch-wide offsets read Filter cutoff, Resonance, Attack, Release, Touch response; list items drop Roland's number prefixes except wave and MFX numbers (Roland's lists use them).
 
 ### Live readout (signature)
 A paper card (300px, ink border, pop shadow) fixed bottom-right that appears while a setting is dragged: the setting name as a tracked caption (with "Tone N" prefix), the value at 84px Archivo with weight tracking the value, and a 2px axis filled orange to the value. It fades in over 180ms, rises 8px, and fades out 1.6s after the last change. When the control being changed sits under its spot, it moves to the left and docks just above that control's row (below it if there is no room above), so it never covers the control. It hides on a tab change and is hidden from assistive tech (the control carries the value).
@@ -259,7 +264,7 @@ A paper card (300px, ink border, pop shadow) fixed bottom-right that appears whi
 Column heads are white cards (min 48px, 17px Archivo, hairline border, ink on hover) with an ON/OFF pill (ink when on, white when off). Selected columns for "edit together" get a 2px orange outline.
 
 ### Signal-path diagram
-White node boxes (2px corners) with an edge stroke (ink when active, half opacity when off; the selected node fills ink with white text). Arrows carrying sound are ink, solid, 1.2 + 5.3 x value/127 wide; arrows at 0 are idle grey and dotted. Editable values are underlined and turn orange ink on hover.
+White node boxes (2px corners) with an edge stroke (ink when active, half opacity when off; the node whose settings are shown gets a 3px orange frame, never a fill, so selection never reads as "on"). A one-line legend under the diagram explains the arrows (drawn line samples). Arrows carrying sound are ink, solid, 1.2 + 5.3 x value/127 wide; arrows at 0 are idle grey and dotted. Editable values are underlined and turn orange ink on hover.
 
 ### Changes table
 Full-width rows with hairline separators under a sticky ink head (tracked white captions). Before is muted, Now is bold orange ink.

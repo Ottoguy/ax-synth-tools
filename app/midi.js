@@ -47,6 +47,7 @@ export class Synth {
 
   receive(data) {
     const msg = Uint8Array.from(data);
+    if (msg[0] !== 0xfe && msg[0] !== 0xf8) this.onactivity?.("in"); // not Active Sensing / clock
     if (msg[0] !== 0xf0) return; // ignore notes/CCs from playing
     this.log(`← ${describe(msg)}`);
     const i = this.waiters.findIndex((w) => w.match(msg));
@@ -76,6 +77,7 @@ export class Synth {
         if (!this.output) throw new Error("not connected");
         this.output.send(msg);
         this.lastSend = performance.now();
+        this.onactivity?.("out");
         this.log(`→ ${describe(msg)}`);
         resolve();
       } catch (e) {

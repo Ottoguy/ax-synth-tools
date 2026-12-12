@@ -45,12 +45,14 @@ READONLY_AREAS = [  # System/Setup: shown read-only (user decision 2026-09-28)
 # all of Common, MFX (not MFX control), chorus and reverb units with their
 # type parameters, and per tone: coarse/fine tune, random pitch, wave L/R,
 # tone delay mode/time, filter type + cutoff, TVA level + pan, all outputs/sends.
+PLAY = [f"fm.pat.common.{n}" for n in ("patchLevel", "patchPan", "octaveShift", "monoPoly", "legatoSwitch", "legatoRetrigger")]
 SIMPLE_GROUPS = {"common", "common.bend", "common.offset", "common.portamento",
                  "fx.mfx", "fx.chorus", "fx.reverb", "tone.output"}
 SIMPLE_IDS = {"tone.coarse_tune", "tone.fine_tune", "tone.random_pitch", "tone.wave_number",
               "tone.delay_mode", "tone.delay_time", "tone.filter_type", "tone.cutoff",
               "tone.level", "tone.pan"}
-EXPERT_IDS = {"mfx.output_assign"}   # user: expert-only even though its group is simple (2026-09-28)
+EXPERT_IDS = {"mfx.output_assign",   # user: expert-only even though its group is simple (2026-09-28)
+              "common.category", "common.priority", "common.output_assign"}   # user 2026-12-11 (critique F1/F3)
 # Shown as level faders (graphically distinct): tone outputs/sends + the other volume-like levels.
 LEVEL_IDS = {"common.level", "tone.level", "mfx.output_level", "mfx.chorus_send", "mfx.reverb_send",
              "chorus.level", "reverb.level"}
@@ -150,6 +152,37 @@ def short_label(label: str):
     route = " · via MFX" if re.search(r"= MFX\b", tail) else " · direct" if "non MFX" in tail else ""
     extra = re.sub(r",?\s*OUTPUT ASSIGN = (non )?MFX", "", tail).strip()
     return f"{paren}{(' ' + extra) if extra else ''}{route}"
+
+
+def fold_parens(label: str) -> str:
+    """Fold a trailing parenthesis that repeats or spells out the label (UI
+    wording only; Roland's full label stays in the tooltip):
+    'MFX CHORUS SEND LEVEL (CHO)' -> 'MFX CHORUS SEND LEVEL' (abbreviation of a word),
+    'RCV HOLD-1 (Receive Hold-1)', 'VEL SENS (Cutoff Velocity Sens)' -> the parenthesis
+    (every word is in it, or abbreviates one of its words),
+    'LEGATO SW (Switch)' -> 'LEGATO Switch' (expands the last word),
+    'T1–T4 (Time 1–4) 2' -> 'Time 2' (an array element: the range becomes the index)."""
+    m = re.match(r"^(.*\S)\s*\(([^()]+)\)(?:\s+(\d+))?$", label)
+    if not m:
+        return label
+    head, paren, idx = m.groups()
+    if idx:
+        paren = re.sub(r"\s*\d+\s*[–-]\s*\d+$", f" {idx}", paren)       # 'Time 1–4' -> 'Time 2'
+        head = re.sub(r"\s*\S*\d\s*[–-]\s*\S*\d+$", "", head)
+        if not head:                                  # 'T1–T4' is only the range itself
+            return paren
+    words = lambda x: [w for w in re.split(r"[\s/.-]+", x.lower()) if w]
+    hw, pw, last = words(head), words(paren), head.split()[-1]
+    abbrev = lambda a, w: a[0] == w[0] and re.search(".*".join(map(re.escape, a)), w)   # 'rcv' in 'receive'
+    # no range to put the index in ('DELAY (DELAY TIME) 2'): keep it after the folded label
+    tail = f" {idx}" if idx and not paren.endswith(idx) else ""
+    if re.fullmatch(r"[A-Z]{2,}", paren) and any(w.startswith(paren.lower()) for w in hw):
+        return head + tail
+    if hw and all(any(abbrev(a, w) for w in pw) for a in hw):
+        return paren + tail
+    if len(pw) == 1 and re.fullmatch(r"[A-Z]{2,}", last) and pw[0].startswith(last.lower()[:2]):
+        return head[: -len(last)] + paren + tail
+    return label
 
 
 def split_label(label: str, n_schema: int, index: int) -> str:
@@ -389,8 +422,12 @@ def build() -> dict:
 
     # --- simple mode (user's selection, 2026-09-28) and level styling ----------------
     for path, e in params.items():
-        if e["label"] and short_label(e["label"]):
-            e["short"] = short_label(e["label"])
+        if e["label"]:
+            short = fold_parens(short_label(e["label"]) or e["label"])
+            if (sw := re.search(r"toneControl(\d)Switch(\d)$", path)):   # one row per matrix control/destination [I: KB note]
+                short = f"Matrix control {sw[1]} · destination {sw[2]}"
+            if short != e["label"]:
+                e["short"] = short
         kb_id, group = e.get("kb"), next((g for g, ps in sections.items() if path in ps), None)
         e["simple"] = ((group in SIMPLE_GROUPS or kb_id in SIMPLE_IDS
                         or bool(e["union"] and e["union"][1] > 0))      # MFX/chorus/reverb type parameters
@@ -405,9 +442,20 @@ def build() -> dict:
         return {"id": gid, "title": heading_case(g["title"]), "help": readable_help(g["text"], concepts), "params": order(paths)}
 
     tone_groups = [g for g in groups if g.startswith("tone.")]
+    # Common: the settings reached for most while playing first, in larger rows (critique 2026-12-11)
+    common = sec("common", sections.get("common", []))
+    play = [p for p in PLAY if p in common["params"]]
     panels = [
-        {"id": "common", "title": "Common",
-         "sections": [sec(g, sections.get(g, [])) for g in ("common", "common.bend", "common.offset", "common.portamento")]},
+        {"id": "common", "title": "Common", "sections": [
+            {"id": "common.play", "title": "Play", "params": play,
+             "help": "What you reach for most while playing: volume, position, octave, and how overlapping notes behave."},
+            dict(common, id="common.voices", title="Tuning and voices", help="Tuning of the whole sound and how its voices are handled.",
+                 params=[p for p in common["params"] if p not in play]),
+            sec("common.bend", sections.get("common.bend", [])),
+            dict(sec("common.offset", sections.get("common.offset", [])), title="Quick adjustments (all tones)",
+                 help="Shift all four tones at once: their filter cutoff and resonance, a slower or faster attack and release, "
+                      "more or less response to how hard you play. 0 = as the tones are set."),
+            sec("common.portamento", sections.get("common.portamento", []))]},
     ]
     for t in range(4):
         panels.append({"id": f"tone{t + 1}", "title": f"Tone {t + 1}", "tone": t,
@@ -422,7 +470,15 @@ def build() -> dict:
                                      id=f"common.matrix.tone{t + 1}", title=f"Tone {t + 1}: matrix control switches")
                                 for t in range(4)]})
     panels.append({"id": "effects", "title": "Effects",
-                   "sections": [sec(g, sections.get(g, [])) for g in ("fx.routing", "fx.mfx", "fx.mfx_control", "fx.chorus", "fx.reverb")]})
+                   "sections": [sec("fx.routing", sections.get("fx.routing", [])),
+                                sec("fx.mfx", sections.get("fx.mfx", [])),
+                                # one row per control: source · what it controls · amount
+                                dict(sec("fx.mfx_control", []), params=[p for k in range(1, 5) for p in
+                                     (f"fm.pat.mfx.mfxControl{k}Source", f"fm.pat.mfx.mfxControlAssign{k}", f"fm.pat.mfx.mfxControl{k}Sens")
+                                     if p in sections.get("fx.mfx_control", [])]),
+                                dict(sec("fx.chorus", sections.get("fx.chorus", [])),
+                                     title=re.sub(r"^Chorus\b", "Chorus/Delay", heading_case(groups["fx.chorus"]["title"]))),
+                                sec("fx.reverb", sections.get("fx.reverb", []))]})
 
     # --- effect types: per-type parameter lists with Editor-manual labels ------------
     assign = mfx_assign_tables(sj)

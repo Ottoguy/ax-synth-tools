@@ -2,7 +2,7 @@
 // research/tools/build_web_model.py from Roland's own data model).
 import { buildDT1, buildUserPatchDT1, hex, addrToInt, encodeValue, decodeValue, userPatchAddress, patchMessages } from "./sysex.js";
 import { Synth } from "./midi.js";
-import { Patch, display, options, routing, signalPath } from "./patch.js";
+import { Patch, display, options, routing, signalPath, isScale, centre, parseTyped, niceLabel } from "./patch.js";
 
 const $ = (id) => document.getElementById(id);
 const logEl = $("log");
@@ -22,6 +22,14 @@ let systemValues = null; // read-only System values by path (e.g. the D-Beam's C
 let lastVerify = null; // {ok, when, name}
 let lastSlot = null; // memory slot last loaded (default for "Store in synth slot")
 const synth = new Synth(log);
+// MIDI activity lights in the status bar: out = the editor sent, in = the synth sent (also notes you play)
+const ledTimers = {};
+synth.onactivity = (dir) => {
+  const led = $(`led-${dir}`);
+  led.classList.add("lit");
+  clearTimeout(ledTimers[dir]);
+  ledTimers[dir] = setTimeout(() => led.classList.remove("lit"), 90);
+};
 let connected = false;
 const controls = new Map(); // path -> [{update()}] (a setting can have several controls, e.g. a diagram shortcut)
 function addControl(path, c) {
@@ -37,6 +45,12 @@ function syncControls(path) {
   for (const c of controls.get(path) || []) c.update();
 }
 const linked = new Set(); // tone columns (0-based) edited together
+// Plain names for the patch-wide offsets (critique F4); Roland's names stay in the tooltips.
+const PLAIN = { "common.offset_cutoff": "Filter cutoff", "common.offset_resonance": "Resonance", "common.offset_attack": "Attack",
+  "common.offset_release": "Release", "common.offset_velocity": "Touch response", "mfx.output_level": "MFX output level" };
+// "Tone 2 · " for a tone setting ("Tone 2 + · " when the edit went to ticked tones too)
+const toneTag = (path, more = "") => { const t = /^fm\.pat\.tone\[(\d)\]/.exec(path); return t ? `Tone ${+t[1] + 1}${more} · ` : ""; };
+const labelOf = (p) => PLAIN[p.kb] || niceLabel(p.short || p.label); // on-screen name; Roland's exact name goes in tooltips
 
 const TONE_PANELS = model.panels.filter((p) => p.tone !== undefined);
 const tonePath = (path, t) => path.replace(/^fm\.pat\.tone\[\d\]/, `fm.pat.tone[${t}]`);
@@ -146,7 +160,7 @@ function makeControl(path, bare = false, opts = {}) {
   const tip = `${p.label}\n\n${p.help}\n\n${path}`;
   if (!bare) {
     const label = document.createElement("label");
-    label.textContent = p.short || p.label;
+    label.textContent = labelOf(p);
     label.title = tip;
     row.append(label);
   }
@@ -167,7 +181,7 @@ function makeControl(path, bare = false, opts = {}) {
   let input;
   const out = document.createElement("output");
   let explain = null;
-  if (p.control === "select" || p.control === "wave" || p.control === "effectType" || isAssign(path)) {
+  if ((p.control === "select" && !isScale(p)) || p.control === "wave" || p.control === "effectType" || isAssign(path)) {
     row.classList.add("wide");
     input = document.createElement("select");
     const list = () => (opts.choices ? opts.choices() : choiceList(path));
@@ -190,6 +204,7 @@ function makeControl(path, bare = false, opts = {}) {
       }
       for (const v of gi >= 0 ? groups.items[gi].values : [...text.keys()]) input.add(new Option(text.get(v), v));
       if (prompt) input.selectedIndex = 0;
+      input.hidden = !prompt && gi >= 0 && groups.items[gi].values.length === 1; // the category already names it (THROUGH)
     };
     const syncGroup = () => {
       const v = patch.get(path);
@@ -202,7 +217,7 @@ function makeControl(path, bare = false, opts = {}) {
       cat = document.createElement("select");
       cat.className = "cat";
       cat.title = `${groups.cat}: narrows the list below. Nothing changes until you pick ${groups.item} there.`;
-      groups.items.forEach((g, i) => cat.add(new Option(`${g.name} (${g.values.length})`, i)));
+      groups.items.forEach((g, i) => cat.add(new Option(g.values.length > 1 ? `${g.name} (${g.values.length})` : g.name, i)));
       cat.add(Object.assign(new Option("—", "-1"), { hidden: true })); // a value outside every category
       cat.addEventListener("change", () => showGroup(Number(cat.value), `Pick ${groups.item}…`));
       syncGroup();
@@ -215,6 +230,7 @@ function makeControl(path, bare = false, opts = {}) {
       if (!explain) return;
       const i = options(p).findIndex(([v]) => v === patch.get(path));
       explain.textContent = i >= 0 ? `${p.enum[i]}: ${p.enumLong[i].text}` : "";
+      input.title = `${tip}${explain.textContent ? `\n\n${explain.textContent}` : ""}`; // also where the line is hidden (Tuning and voices)
     };
     input.addEventListener("change", async () => {
       if (p.control === "effectType" && effectKindOf(path) !== "mfx") { // MFX: no question (user 2026-09-29; ↺ / Changes undo it)
@@ -244,25 +260,82 @@ function makeControl(path, bare = false, opts = {}) {
     input.min = p.range[0];
     input.max = p.range[1];
     input.step = 1;
-    // fill the axis up to the value and let the numerals' weight follow it
+    // fill the axis from its zero (the left end, or the middle for bipolar settings
+    // such as pan and tune) to the value; the numerals' weight follows the distance
+    const span = (p.range[1] - p.range[0]) || 1;
+    const c = centre(p), cf = c === null ? 0 : (c - p.range[0]) / span;
     const axis = (v) => {
-      const f = (v - p.range[0]) / ((p.range[1] - p.range[0]) || 1);
-      input.style.setProperty("--p", `${(f * 100).toFixed(1)}%`);
-      out.style.setProperty("--w", String(Math.round(300 + 500 * f)));
-      return f;
+      const f = (v - p.range[0]) / span;
+      input.style.setProperty("--lo", `${(Math.min(f, cf) * 100).toFixed(1)}%`);
+      input.style.setProperty("--p", `${(Math.max(f, cf) * 100).toFixed(1)}%`);
+      const d = c === null ? f : Math.abs(f - cf) / Math.max(cf, 1 - cf);
+      out.style.setProperty("--w", String(Math.round(300 + 500 * d)));
+      return d;
     };
-    input.addEventListener("input", () => {
-      onChange(path, Number(input.value));
-      out.value = display(p, Number(input.value), model.waves);
-      showReadout(path, out.value, axis(Number(input.value)), input);
+    const set = (v) => {
+      v = Math.max(p.range[0], Math.min(p.range[1], v));
+      if (v === patch.get(path)) return;
+      input.value = v;
+      onChange(path, v);
+      out.value = display(p, v, model.waves);
+      showReadout(path, out.value, axis(v), input);
       mark();
+    };
+    input.addEventListener("input", () => set(Number(input.value)));
+    // DAW habits: double-click = default value; wheel on the focused slider = one step
+    // (Shift: ten); Shift+drag = fine steps; click the number to type a value
+    input.addEventListener("dblclick", () => set(p.default));
+    input.addEventListener("wheel", (e) => {
+      if (document.activeElement !== input) return; // a wheel over the page keeps scrolling
+      e.preventDefault();
+      set(patch.get(path) + Math.sign(-(e.deltaY || e.deltaX)) * (e.shiftKey ? 10 : 1)); // Shift+wheel arrives as deltaX
+    }, { passive: false });
+    input.addEventListener("pointerdown", (e) => {
+      if (!e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      input.focus();
+      const x0 = e.clientX, v0 = patch.get(path);
+      const move = (m) => set(v0 + Math.round((m.clientX - x0) / 8));
+      const stop = new AbortController();
+      addEventListener("pointermove", move, { signal: stop.signal });
+      for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => stop.abort(), { signal: stop.signal });
     });
+    out.tabIndex = 0;
+    out.setAttribute("role", "button");
+    out.setAttribute("aria-label", `${p.label}: click to type a value`);
+    out.title = `Click to type a value${p.enum ? ` (as shown, e.g. ${p.enum[0]})` : ""}. Enter sets it, Esc cancels.`;
+    const typeIn = () => {
+      const box = Object.assign(document.createElement("input"), { className: "typein", value: out.value, spellcheck: false });
+      box.setAttribute("aria-label", `Type a value for ${p.label}`);
+      let done = false;
+      const finish = (ok, refocus = true) => {
+        if (done) return;
+        done = true;
+        const v = ok ? parseTyped(p, box.value, model.waves) : null;
+        box.replaceWith(out);
+        if (v !== null) set(v);
+        else if (ok && box.value.trim() && box.value.trim() !== out.value) setLast(`Couldn't read "${box.value.trim()}" as a value for ${labelOf(p)}: nothing changed.`);
+        if (refocus) out.focus();
+      };
+      box.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") finish(true);
+        else if (e.key === "Escape") finish(false);
+      };
+      box.onblur = () => finish(true, false); // clicking away keeps the typed value
+      out.replaceWith(box);
+      box.focus();
+      box.select();
+    };
+    out.onclick = typeIn;
+    out.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); typeIn(); } };
     row.ctl = addControl(path, { update: () => { const v = patch.get(path); input.value = v; out.value = display(p, v, model.waves); axis(v); mark(); }, mark });
     row.append(input, out);
   }
   row.append(reset);
   if (explain) row.append(explain);
-  input.title = tip;
+  input.title = input.type === "range" ? `${tip}\n\nDouble-click: default value · Shift+drag: fine steps · click the number to type a value` : tip;
+  input.setAttribute("aria-description", p.help || ""); // the plain-words explanation for screen readers (F18)
   return row;
 }
 
@@ -288,8 +361,7 @@ function showReadout(path, text, frac, control) {
     document.body.append(el);
   }
   const p = model.params[path];
-  const tone = path.match(/^fm\.pat\.tone\[(\d)\]/);
-  el.querySelector(".rl").textContent = `${tone ? `Tone ${+tone[1] + 1} · ` : ""}${(p.short || p.label).split(" (")[0]}`;
+  el.querySelector(".rl").textContent = `${toneTag(path)}${labelOf(p)}`;
   el.querySelector(".rv").textContent = String(text).replace(/^\d+: /, "");
   const f = Math.max(0, Math.min(1, frac));
   el.style.setProperty("--w", String(Math.round(200 + 700 * f)));
@@ -315,13 +387,14 @@ function isAssign(path) {
 
 function choiceList(path) {
   const p = model.params[path];
-  if (p.control === "wave") return [[0, "0: OFF"], ...model.waves.map((w, i) => [i + 1, `${i + 1}: ${w}`])];
+  if (p.control === "wave") return [[0, "OFF"], ...model.waves.map((w, i) => [i + 1, `${i + 1}: ${w}`])];
   if (isAssign(path)) {
     const t = model.effects.mfx.types.find((x) => x.number === patch.effectType("mfx"));
     const labels = t && t.assign ? t.assign.labels : ["OFF"];
     return labels.map((l, i) => [i, l]);
   }
-  if (p.control === "effectType") return p.enum.map((n, i) => [i, `${i}: ${n}`]);
+  // MFX numbers match Roland's Effects List; chorus/reverb types and THROUGH need none
+  if (p.control === "effectType") return p.enum.map((n, i) => [i, i && effectKindOf(path) === "mfx" ? `${i}: ${n}` : n]);
   if (p.enumLong) return options(p).map(([v, l], i) => [v, p.enumLong[i].short ? `${l} (${p.enumLong[i].short})` : l]);
   return options(p);
 }
@@ -337,20 +410,86 @@ function sendEffect([block, type]) {
   renderEffects();
 }
 
+// Undo / redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z): whole-patch snapshots. Edits of the
+// same setting within a second (one slider drag) are one step. Cleared when another
+// sound is loaded (Read / Load / Open / New).
+const undoStack = [], redoStack = [];
+let lastStep = { key: null, t: 0 };
+function remember(key = null) {
+  const now = performance.now();
+  if (key !== null && key === lastStep.key && now - lastStep.t < 1000) { lastStep.t = now; return; }
+  lastStep = { key, t: now };
+  undoStack.push(patch.clone());
+  if (undoStack.length > 200) undoStack.shift();
+  redoStack.length = 0;
+  historyButtons();
+}
+function historyButtons() {
+  $("undo").disabled = !undoStack.length;
+  $("redo").disabled = !redoStack.length;
+}
+function stepHistory(from, to, what) {
+  if (!from.length) { setLast(`Nothing to ${what}.`); return; }
+  const prev = from.pop();
+  to.push(patch.clone());
+  // name what comes back: the first changed setting (+ how many more), current → restored value
+  const d = patch.diff(prev);
+  const c = d[0], cp = c && model.params[c.path];
+  const what1 = c ? `: ${toneTag(c.path)}${labelOf(cp)} ${display(cp, c.to, model.waves)} → ${display(cp, c.from, model.waves)}${d.length > 1 ? ` (+${d.length - 1} more)` : ""}` : "";
+  // send each block that differs, whole (like an effect type change)
+  for (const b of model.blocks) {
+    if (hex(prev.blocks[b.name]) === hex(patch.blocks[b.name])) continue;
+    dropPending(b.name);
+    sendNow(patch.blockAddress(b.name), prev.blocks[b.name], 60);
+  }
+  patch = prev;
+  lastStep = { key: null, t: 0 };
+  renderEffects();
+  refresh();
+  setLast(`${what === "undo" ? "Undone" : "Redone"}${what1}${sentNote()}`);
+  historyButtons();
+}
+$("undo").onclick = () => stepHistory(undoStack, redoStack, "undo");
+$("redo").onclick = () => stepHistory(redoStack, undoStack, "redo");
+addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (e.target.matches?.('input:not([type]), input[type=text], textarea') || document.querySelector("dialog[open]")) return; // text fields keep their own undo
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); stepHistory(undoStack, redoStack, "undo"); }
+  else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); stepHistory(redoStack, undoStack, "redo"); }
+});
+
+// One-time tip after the first edit in this browser (critique F17).
+function firstTip() {
+  try {
+    if (localStorage.getItem("axsynth.tip") === "1") return "";
+    localStorage.setItem("axsynth.tip", "1");
+  } catch { return ""; }
+  return "  ·  Tip: click a number to type it; Ctrl+Z undoes.";
+}
+// Status bar: what the last change did, and whether it reached the synth.
+const sentNote = () => (!connected ? " (not sent: not connected)" : !$("live").checked ? " (not sent: Send changes live is off)" : "");
+function setLast(text) {
+  $("lastsent").textContent = text;
+}
+
 function onChange(path, value) {
   const p = model.params[path];
   try {
+    remember(p.control === "effectType" ? null : path); // each effect type change is its own step
     if (p.control === "effectType") {
       const kind = effectKindOf(path);
       dropPending(p.block);
       sendEffect(patch.changeEffectType(kind, value));
       refresh();
+      setLast(`${labelOf(p)} = ${display(p, value, model.waves)}${sentNote()}`);
       return;
     }
     const changes = patch.setLinked(path, value, [...linked]);
     changes.forEach(transmit);
     if (changes.length > 1) scheduleRefresh();
     else { syncControls(path); scheduleStatus(); }
+    setLast(`${changes.length > 1 ? toneTag(path, " +") : toneTag(path)}${labelOf(p)} = ${display(p, value, model.waves)}${sentNote()}${firstTip()}`);
   } catch (e) {
     fail(e);
   }
@@ -439,8 +578,11 @@ function renderPanels() {
     for (const s of pan.sections) {
       if (!s.params.length) continue;
       if (pan.id === "matrix" && s.params[0].startsWith("fm.pat.tone[")) continue; // shown as tone columns below
-      const sec = section(s.id === "fx.chorus" ? s.title.replace(/^Chorus\b/, "Chorus/Delay") : s.title, s.help);
+      const sec = section(s.title, s.help);
       const grid = sec.querySelector(".grid");
+      if (s.id === "common.play") grid.classList.add("play");
+      if (s.id === "common.voices") grid.classList.add("even"); // equal rows: value explanations go to the tooltip
+      if (s.id === "fx.mfx_control") grid.classList.add("cols3");
       if (s.id === "fx.chorus") {
         // Editor manual p.37: sounds reach chorus and reverb in mono at all times; p.15: CHORUS OUTPUT SELECT
         const n = document.createElement("div");
@@ -486,6 +628,10 @@ function renderPanels() {
 
 // The four tones side by side: one row per setting, one column per tone.
 // Short names for the Tones jump bar (navigation labels only; the section titles stay).
+// Plain section headings on the Tones tab; Roland's own title follows in small type.
+const TONE_HEAD = { "tone.wg": "Wave and pitch", "tone.delay": "Tone delay", "tone.pitch_env": "Pitch envelope", "tone.tvf": "Filter",
+  "tone.tvf_env": "Filter envelope", "tone.tva": "Amp (volume and pan)", "tone.tva_env": "Amp envelope", "tone.output": "Outputs and effect sends",
+  "tone.lfo": "LFOs (wobble)", "tone.step_lfo": "Step LFO", "tone.control_sw": "Control switches" };
 const TONE_JUMP = { "tone.wg": "Wave & pitch", "tone.delay": "Delay", "tone.pitch_env": "Pitch env", "tone.tvf": "Filter",
   "tone.tvf_env": "Filter env", "tone.tva": "Amp", "tone.tva_env": "Amp env", "tone.output": "Outputs", "tone.lfo": "LFOs",
   "tone.step_lfo": "Step LFO", "tone.control_sw": "Control" };
@@ -500,7 +646,8 @@ function renderTones(div) {
   div.append(head, copyToneBar());
   for (const s of TONE_PANELS[0].sections) {
     if (!s.params.length) continue;
-    const sec = toneTable(s.title, s.help, s.params);
+    const sec = toneTable(TONE_HEAD[s.id] || s.title, s.help, s.params);
+    if (TONE_HEAD[s.id] && TONE_HEAD[s.id].toLowerCase() !== s.title.toLowerCase()) sec.querySelector("h2").append(" ", Object.assign(document.createElement("span"), { className: "aka", textContent: s.title }));
     sec.id = `tsec-${s.id}`;
     div.append(sec);
     const b = document.createElement("button");
@@ -540,7 +687,7 @@ function toneTable(title, help, tone0Paths) {
     row.className = "trow" + (p.simple ? " simple" : "") + (p.level ? " level" : "");
     const label = document.createElement("div");
     label.className = "rowlabel";
-    label.textContent = p.short || p.label;
+    label.textContent = labelOf(p);
     label.title = `${p.label}\n\n${p.help}`;
     row.append(label);
     for (let t = 0; t < 4; t++) {
@@ -600,8 +747,9 @@ async function copyTone() {
   const from = Number($("copyfrom").value), to = Number($("copyto").value);
   if (from === to) { await confirmBox("Choose two different tones", "Pick a source and a different target tone.", "OK"); return; }
   if (!(await confirmBox(`Copy Tone ${from + 1} to Tone ${to + 1}?`,
-    `Every setting of Tone ${to + 1} is replaced by Tone ${from + 1}'s. (Undo with the reset arrows or the Changes tab.)`, "Copy"))) return;
+    `Every setting of Tone ${to + 1} is replaced by Tone ${from + 1}'s. (Ctrl+Z undoes it.)`, "Copy"))) return;
   try {
+    remember();
     dropPending(`tone[${to}]`);
     const { block, changes } = patch.copyTone(from, to);
     sendNow(block.address, block.data);
@@ -624,10 +772,13 @@ function effectsIntro() {
   const box = document.createElement("section");
   box.className = "sec routingbox";
   box.innerHTML = `<h2>Signal path</h2>
-    <p class="help">Click <b>MFX</b>, <b>Chorus/Delay</b> or <b>Reverb</b> to show its settings below; click a <b>Tone</b> to go to the Tones tab;
-      click an <u>underlined value</u> to change it right here, including where the tones go (<u>sound output</u>, and each tone's
-      <u>→ MFX / L+R / L / R</u> when the sound output is TONE). Arrows get thicker as the value rises; dotted = value 0; solid, in the text colour = sound flows.</p>
+    <p class="help">Click a box to show its settings below (a tone box opens the Tones tab); click an <u>underlined value</u> to change it right here.</p>
     <div id="diagram"></div>
+    <p class="legend" aria-label="How to read the arrows">
+      <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--flow)" stroke-width="4" stroke-linecap="round"/></svg>sound flows (thicker = more)</span>
+      <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--idle)" stroke-width="1.2" stroke-dasharray="4 4"/></svg>set to 0</span>
+      <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--idle)" stroke-width="2.5" stroke-linecap="round"/></svg>grey: no sound gets through</span>
+      <span>T1–T4 = tones 1–4</span></p>
     <ul class="routing" id="routing"></ul>
     <p class="help">One MFX, one chorus and one reverb per sound. A second modulation effect: use the tones' LFOs
     (Tones tab → LFO: DEPTH TVA = tremolo, DEPTH PAN = auto-pan, DEPTH PITCH = vibrato) or an MFX combination
@@ -742,6 +893,7 @@ function showPanel(id) {
   for (const d of $("panels").children) d.hidden = d.id !== `panel-${id}`;
   $("logpanel").hidden = id !== "log";
   $("readout")?.classList.remove("show"); // the readout belongs to the tab it came from
+  tab(id)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // the tab row scrolls sideways when narrow
   if (id === "tones") markJump();
 }
 
@@ -804,6 +956,16 @@ function updateStatus() {
     ul.append(li);
   }
   $("diagram").innerHTML = diagram(sp);
+  // a chorus/reverb set to OFF while sends still feed it: say so where its settings are (critique F16)
+  for (const [kind, unit] of [["chorus", "Chorus/Delay"], ["reverb", "Reverb"]]) {
+    let el = effectViews[kind].querySelector(".offnote");
+    if (!el) {
+      el = Object.assign(document.createElement("p"), { className: "offnote" });
+      effectViews[kind].prepend(el);
+    }
+    el.hidden = !r.some((x) => x.unit === kind && x.offFed); // feeds as routing() counts them (incl. chorus → reverb)
+    el.textContent = `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.`;
+  }
   const warn = r.some((x) => x.level === "warn");
   tab("effects").classList.toggle("warn", warn); // warning icon drawn by CSS
   tab("effects").title = warn ? "An effect is set up but can't be heard: see the warnings on the Effects tab" : "";
@@ -811,6 +973,7 @@ function updateStatus() {
   for (const el of document.querySelectorAll(".tonestate")) {
     const on = sp.tones[Number(el.dataset.tone)].on;
     el.textContent = on ? "ON" : "OFF";
+    document.body.classList.toggle(`off${el.dataset.tone}`, !on); // an OFF tone's column fades back (still editable)
     el.className = `tonestate ${on ? "on" : "off"}`;
   }
 
@@ -827,7 +990,10 @@ function updateStatus() {
     tr.innerHTML = `<td class="tabcol"></td><td class="seccol"></td><td class="setcol"></td><td class="from"></td><td class="to"></td><td></td>`;
     tr.children[0].textContent = tabName;
     tr.children[1].textContent = secName;
-    tr.children[2].textContent = p.short || p.label;
+    const go = Object.assign(document.createElement("button"), { className: "golink", textContent: labelOf(p), title: "Show this setting" });
+    go.onclick = () => goToSetting(c.path);
+    tr.children[2].append(go);
+    if (tab(panelOf(c.path))?.hidden || (!expert() && !p.simple)) tr.children[0].textContent += " (Expert)";
     tr.children[3].textContent = display(p, c.from, model.waves);
     tr.children[4].textContent = `→ ${display(p, c.to, model.waves)}`;
     const b = document.createElement("button");
@@ -839,6 +1005,47 @@ function updateStatus() {
   if (!changes.length) body.innerHTML = `<tr><td colspan="6">No changes.</td></tr>`;
   renderSummary(changes.length);
 }
+// The tab that edits a setting, and a jump to it (Changes table, critique F8).
+// (tone control switches live on the Matrix tab, so non-tone panels are searched first)
+function panelOf(path) {
+  return model.panels.find((pan) => pan.tone === undefined && pan.sections.some((s) => s.params.includes(path)))?.id ||
+    (/^fm\.pat\.tone\[/.test(path) ? "tones" : model.params[path].union ? "effects" : "common");
+}
+function goToSetting(path) {
+  const notShown = () => setLast(`"${labelOf(model.params[path])}" is an Expert setting: switch to Expert to see it.`);
+  let id = panelOf(path);
+  // Simple mode shows the mod bar / aftertouch Matrix rows on the Controllers tab
+  if (tab(id)?.hidden && $("panel-controllers")?.querySelector(`.ctl[data-path="${CSS.escape(path)}"]`)) id = "controllers";
+  if (tab(id)?.hidden) return notShown();
+  showPanel(id);
+  const kind = model.params[path].union?.[0] ?? (id === "effects" ? effectKindOf(path) : null);
+  if (kind) setEffectView(kind);
+  const row = $(`panel-${id}`).querySelector(`.ctl[data-path="${CSS.escape(path)}"]`);
+  if (!row || !row.offsetParent) return notShown();
+  row.scrollIntoView({ block: "center" });
+  row.querySelector("input, select")?.focus({ preventScroll: true });
+}
+
+// Keyboard help (critique F18): a focused setting shows its explanation under its row.
+addEventListener("focusin", (e) => {
+  const row = e.target.closest?.(".ctl");
+  $("focushelp")?.remove();
+  if (!row || !e.target.matches(":focus-visible")) return;
+  const p = model.params[row.dataset.path];
+  if (!p?.help) return;
+  const tipEl = Object.assign(document.createElement("div"), { id: "focushelp", textContent: p.help, row });
+  const r = row.getBoundingClientRect();
+  tipEl.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 420))}px`;
+  tipEl.style.top = `${r.bottom + 6}px`;
+  document.body.append(tipEl);
+  if (tipEl.getBoundingClientRect().bottom > innerHeight - 40) tipEl.style.top = `${r.top - tipEl.offsetHeight - 6}px`;
+});
+addEventListener("focusout", () => $("focushelp")?.remove());
+addEventListener("scroll", () => $("focushelp")?.remove(), { passive: true, capture: true });
+// a re-render can remove the focused row without a focusout: drop its help with it
+new MutationObserver(() => { if ($("focushelp") && !$("focushelp").row.isConnected) $("focushelp").remove(); })
+  .observe($("panels"), { childList: true, subtree: true });
+
 // Where a setting is edited: [tab, section heading] as shown on screen.
 const WHERE = new Map();
 function whereIs(path) {
@@ -846,8 +1053,8 @@ function whereIs(path) {
     for (const pan of model.panels) {
       for (const s of pan.sections) {
         for (const p of s.params) {
-          if (pan.tone !== undefined) WHERE.set(p, ["Tones 1–4", `Tone ${pan.tone + 1} · ${s.title}`]);
-          else WHERE.set(p, [pan.title, s.id === "fx.chorus" ? s.title.replace(/^Chorus/, "Chorus/Delay") : s.title]);
+          if (pan.tone !== undefined) WHERE.set(p, ["Tones 1–4", `Tone ${pan.tone + 1} · ${TONE_HEAD[s.id] || s.title}`]);
+          else WHERE.set(p, [pan.title, s.title]);
         }
       }
     }
@@ -877,7 +1084,7 @@ function renderSummary(n) {
       : `"Send changes live" is off: the synth still plays the sound from before your changes.`;
   box.innerHTML = `<h2>Summary</h2>
     <p><b>${n}</b> change${n === 1 ? "" : "s"} to "<b class="pname"></b>". ${state}</p>
-    <div class="sendrow"><button class="sendbig">Send whole sound to synth + check</button><span class="verify"></span></div>
+    <div class="sendrow"><button class="sendbig"${connected ? "" : ' disabled title="Connect first"'}>Send whole sound to synth + check</button><span class="verify"></span></div>
     <p class="help"><b>What does sending do?</b> It <b>replaces the sound the synth is playing right now</b> (its working copy)
     with exactly what you see here, then reads it back and compares, so you see a check mark when the synth has it.
     Sending never touches your <b>256 stored sounds</b> (only "Store in synth slot" does). Selecting another sound on the keytar brings back the stored version
@@ -945,13 +1152,13 @@ function diagram(sp) {
     if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 8 + t.tone * 9, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", 440, 58, undefined, t.out);
   }
   const on = sp.tones.filter((t) => t.on);
-  const choSends = on.map((t) => `${t.tone + 1}:${t.cho}`).join(" ");
-  const revSends = on.map((t) => `${t.tone + 1}:${t.rev}`).join(" ");
+  const sends = (key) => on.map((t) => `${on.length > 1 ? `T${t.tone + 1} ` : `Tone ${t.tone + 1} send `}${t[key]}`).join(" · ");
+  const choSends = sends("cho"), revSends = sends("rev");
   const maxCho = Math.max(0, ...on.map((t) => t.cho));
   const maxRev = Math.max(0, ...on.map((t) => t.rev));
   const anyCho = maxCho > 0, anyRev = maxRev > 0;
-  s += edge(TX, 26, cho.x, cho.y + 12, anyCho && choOn, `tone sends ${choSends || "–"}`, 330, 16, "toneCho", maxCho);
-  s += edge(TX, 150, rev.x, rev.y + 28, anyRev && revOn, `tone sends ${revSends || "–"}`, 330, 168, "toneRev", maxRev);
+  s += edge(TX, 26, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 330, 16, "toneCho", maxCho);
+  s += edge(TX, 150, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 330, 168, "toneRev", maxRev);
   const mfxLive = on.some((t) => t.via);
   s += edge(mfx.x + mfx.w, mfx.y + 23, out.x, out.y + 23, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 520, 79, "mfxOut", sp.mfx.out);
   s += edge(mfx.x + mfx.w, mfx.y + 6, cho.x, cho.y + 30, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 452, 48, "mfxCho", sp.mfx.cho);
@@ -981,15 +1188,19 @@ let storeReadToken = 0;
 function openStore() {
   const sel = $("store-slot");
   if (!sel.options.length) {
+    sel.add(new Option("Choose a slot…", "")); // no slot preselected: storing always starts with a deliberate choice
     for (const f of model.factory) sel.add(new Option(`${f.slot}  (factory: ${f.name}, ${f.family})`, f.n));
     sel.onchange = () => readSlotName();
     $("store-backup").onchange = updateStoreButton;
     $("store-cancel").onclick = () => $("storedlg").close();
     $("store-go").onclick = () => storeInSlot().catch((e) => { fail(e); setStoreResult(`${e.message}`, "bad"); updateStoreButton(); });
   }
-  if (lastSlot !== null) sel.value = String(lastSlot);
+  for (const o of sel.options) o.textContent = o.textContent.replace(/ · where this sound came from$/, "");
+  sel.value = lastSlot === null ? "" : String(lastSlot);
+  if (lastSlot !== null) sel.selectedOptions[0].textContent += " · where this sound came from";
   $("store-backup").checked = false;
   $("store-download").checked = true;
+  $("store-cancel").textContent = "Cancel";
   setStoreResult("", "");
   $("storedlg").showModal();
   readSlotName();
@@ -997,9 +1208,14 @@ function openStore() {
 
 let slotName = null;
 async function readSlotName() {
-  const n = Number($("store-slot").value);
   const token = ++storeReadToken;
   slotName = null;
+  if ($("store-slot").value === "") {
+    $("store-current").textContent = "Choose the memory slot to store this sound in.";
+    updateStoreButton();
+    return;
+  }
+  const n = Number($("store-slot").value);
   $("store-current").textContent = "Currently in this slot: reading…";
   updateStoreButton();
   try {
@@ -1054,6 +1270,7 @@ async function storeInSlot() {
   } else {
     setStoreResult(`Stored "${patch.name()}" in slot ${label} and read it back. To be sure it survives power-off: switch the synth off and on, then Load slot ${label}.`, "ok");
     log(`stored "${patch.name()}" in slot ${label} (verified by read-back)`);
+    $("store-cancel").textContent = "Close";
     slotName = patch.name();
   }
   updateStoreButton();
@@ -1108,25 +1325,24 @@ function renderControllers() {
   ctrlControls = [];
   host.innerHTML = "";
 
-  // xt: a Target list with a "show expert targets" box (unticked = OFF … REVERB SEND only)
-  const add = (grid, path, label, xt = false) => {
-    const cb = xt ? Object.assign(document.createElement("input"), { type: "checkbox", className: "xt", checked: expert() }) : null;
-    const row = makeControl(path, false, xt ? { choices: () => targetChoices(path, cb.checked) } : {});
+  // xt: the section's "show expert targets" box; unticked, Target lists offer OFF … REVERB SEND only
+  const xtBox = (sec) => {
+    const cb = Object.assign(document.createElement("input"), { type: "checkbox", className: "xt", checked: expert() });
+    const box = document.createElement("label");
+    box.className = "xtbox";
+    box.title = "Ticked: every Matrix Control target. Unticked: only the everyday ones (OFF … REVERB SEND).";
+    box.append(cb, "Show expert targets");
+    sec.querySelector("p.help").after(box);
+    cb.rows = [];
+    cb.onchange = () => cb.rows.forEach((r) => r.ctl.update());
+    return cb;
+  };
+  const add = (grid, path, label, xt = null) => {
+    const row = makeControl(path, false, xt ? { choices: () => targetChoices(path, xt.checked) } : {});
     if (!row) return;
     row.classList.add("simple"); // this tab is part of simple mode
-    const lab = row.querySelector("label");
-    if (label) lab.textContent = label;
-    if (xt) {
-      const box = document.createElement("label");
-      box.className = "xtbox";
-      box.title = "Ticked: every Matrix Control target. Unticked: only the everyday ones (OFF … REVERB SEND).";
-      box.append(cb, "show expert targets");
-      const wrap = document.createElement("div");
-      wrap.className = "lblwrap";
-      lab.replaceWith(wrap);
-      wrap.append(lab, box);
-      cb.onchange = () => row.ctl.update();
-    }
+    if (label) row.querySelector("label").textContent = label;
+    if (xt) { row.classList.add("target"); xt.rows.push(row); }
     ctrlControls.push([path, row.ctl]);
     grid.append(row);
   };
@@ -1136,7 +1352,7 @@ function renderControllers() {
     p.textContent = text;
     sec.querySelector(".grid").before(p);
   };
-  const routing = (grid, k, xt = false) => {
+  const routing = (grid, k, xt = null) => {
     for (let d = 1; d <= 4; d++) {
       add(grid, `fm.pat.common.matrixControl${k}Destination${d}`, `Target ${d}`, xt);
       add(grid, `fm.pat.common.matrixControl${k}Sens${d}`, `Amount ${d}`);
@@ -1146,7 +1362,7 @@ function renderControllers() {
   // Modulation bar
   const mod = section("Modulation bar", "The bar on the neck sends CC01. What it changes in this sound, and how much (−63…+63; negative = the other way).");
   const modK = matrixWithSource(1);
-  if (modK.length) modK.forEach((k) => routing(mod.querySelector(".grid"), k, true));
+  if (modK.length) { const xt = xtBox(mod); modK.forEach((k) => routing(mod.querySelector(".grid"), k, xt)); }
   else note(mod, "This sound has no mod-bar routing (no Matrix Control with source CC01).");
   const modMfx = mfxWithSource(1);
   if (modMfx.length) {
@@ -1189,7 +1405,7 @@ function renderControllers() {
   // Aftertouch knob
   const at = section("Aftertouch knob", "The AFTER TOUCH knob (the keys themselves send no aftertouch). What it changes in this sound, and how much:");
   const atK = matrixWithSource(SRC_AFTERTOUCH);
-  if (atK.length) atK.forEach((k) => routing(at.querySelector(".grid"), k, true));
+  if (atK.length) { const xt = xtBox(at); atK.forEach((k) => routing(at.querySelector(".grid"), k, xt)); }
   else note(at, "This sound has no aftertouch routing (no Matrix Control with source AFTERTOUCH).");
   host.append(at);
   for (const [, c] of ctrlControls) c.update();
@@ -1198,6 +1414,7 @@ function renderControllers() {
 // ---------------------------------------------------------------- reset / revert / refresh
 function resetOne(path) {
   const p = model.params[path];
+  remember();
   try {
     const kind = p.union ? p.union[0] : effectKindOf(path);
     if (kind && (p.union ? p.union[1] > 0 : true)) {
@@ -1215,6 +1432,7 @@ function resetOne(path) {
 
 async function revertAll(ask = true) {
   if (ask && !(await confirmBox("Revert all changes?", `Puts every setting back to how "${original.name()}" was when you loaded it, and sends that to the synth.`, "Revert all"))) return;
+  remember();
   patch = original.clone();
   renderEffects();
   refresh();
@@ -1248,6 +1466,9 @@ function renderSystem(areas) {
 function setPatch(p, sendIt) {
   patch = p;
   original = p.clone();
+  undoStack.length = redoStack.length = 0;
+  lastStep = { key: null, t: 0 };
+  historyButtons();
   lastVerify = null;
   setVerify("", "");
   renderEffects();
@@ -1263,6 +1484,7 @@ $("connect").onclick = async () => {
     setStatus("Connected: Roland AX-Synth", "on");
     log(`Identity Reply ${hex(reply)}`);
     setConnectButtons(true);
+    scheduleStatus(); // the Changes summary's Send follows the connection
     // a reconnect keeps unsaved edits (Read or Send whole sound decide what the synth gets)
     if (unsaved() && everConnected) setStatus("Reconnected: your edits are kept. Send whole sound to put them on the synth.", "on");
     else await readFromSynth();
@@ -1337,6 +1559,7 @@ $("save").onclick = () => download(patch.toA8e(a8eTemplate), `${patch.name().rep
 $("store").onclick = openStore;
 $("name").onchange = () => {
   try {
+    remember("name");
     transmit(patch.set("fm.pat.common.patchName", $("name").value));
     scheduleStatus();
   } catch (e) {
@@ -1512,7 +1735,7 @@ async function runSelftest() {
   // controllers: "show expert targets" (unticked in simple mode; the current value 9 stays listed)
   const tpath = "fm.pat.common.matrixControl2Destination1";
   const tsel = () => document.querySelector(`#ctrlpanel .ctl[data-path="${tpath}"] select`);
-  const tcb = () => document.querySelector(`#ctrlpanel .ctl[data-path="${tpath}"] input.xt`);
+  const tcb = () => tsel().closest("section").querySelector("input.xt");
   const simpleList = `${tsel().options.length}/${tcb().checked}/${/\(expert\)$/.test(tsel().options[tsel().options.length - 1].text)}`;
   onChange(tpath, 2); refresh();
   const simpleList2 = tsel().options.length;
@@ -1611,6 +1834,67 @@ async function runSelftest() {
   const th1 = `${document.documentElement.dataset.theme}/${$("theme").textContent}`;
   $("theme").click();
   res.push(`theme=${th0}->${th1}->${document.documentElement.dataset.theme}`);
+  // DAW habits: one drag = one undo step, redo, typed value, bipolar fill, scale lists as sliders, OFF tones faded
+  const tp = "fm.pat.common.patchCoarseTune", t0 = patch.get(tp);
+  showPanel("common");
+  onChange(tp, 70); onChange(tp, 72);
+  stepHistory(undoStack, redoStack, "undo");
+  const undone = patch.get(tp);
+  stepHistory(redoStack, undoStack, "redo");
+  const tctl = document.querySelector(`#panel-common .ctl[data-path="${tp}"]`);
+  tctl.querySelector("output").click();
+  const box = tctl.querySelector("input.typein");
+  box.value = "+5";
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  const rng = tctl.querySelector("input[type=range]");
+  res.push(`undo=${undone === t0}/${patch.get(tp)} typed=${patch.get(tp) === 69 && !tctl.querySelector("input.typein")} ` +
+           `bipolar=${rng.style.getPropertyValue("--lo")}-${rng.style.getPropertyValue("--p")} ` +
+           `panSlider=${!!document.querySelector('#panel-tones .ctl[data-path="fm.pat.tone[0].tonePan"] input[type=range]')} ` +
+           `offFaded=${document.body.classList.contains(`off${[0, 1, 2, 3].find((t) => !patch.get(`fm.pat.tmt.tmtToneSwitch[${t}]`))}`)} ` +
+           `lastSent="${$("lastsent").textContent}"`);
+  // undo across an MFX type change (Ctrl+Z via the window listener): type and members come back,
+  // only whole Temporary-Patch blocks are sent; Ctrl+Z inside the name field is left to the field
+  const mt = model.effects.mfx.discriminator, m0 = patch.get(mt);
+  onChange(mt, m0 === 5 ? 6 : 5);
+  await wait(200);
+  sent.length = 0;
+  const key = (el, k, shift = false) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, ctrlKey: true, shiftKey: shift, bubbles: true }));
+  const depth = undoStack.length;
+  key($("name"), "z");
+  const nameIgnored = undoStack.length === depth;
+  key(document.body, "z");
+  await wait(300);
+  const mfxBlock = sent.filter((m) => m.startsWith("F0 41 10 00 00 3C 12 1F 00 02 00 ") && m.split(" ").length === 13 + 145);
+  const undoType = patch.get(mt) === m0;
+  const allTemp = sent.length > 0 && sent.every((m) => m.startsWith("F0 41 10 00 00 3C 12 1F "));
+  key(document.body, "z", true);
+  res.push(`undoType=${undoType}/${mfxBlock.length}/${allTemp} redoType=${patch.get(mt) !== m0} nameCtrlZ=${nameIgnored}`);
+  // critique fixes (2026-12-11): Changes-table jump reaches every setting shown in expert mode
+  // (count of misses, first misses listed), focus help follows focus and goes when its row does
+  $("expert").checked = true; applyMode();
+  const gpaths = [...new Set([...document.querySelectorAll("#panels .ctl[data-path]")].filter((r) => !r.closest("#ctrlpanel")).map((r) => r.dataset.path))];
+  const gbad = gpaths.filter((path) => { goToSetting(path); return document.activeElement?.closest(".ctl")?.dataset.path !== path; });
+  const fhRow = document.querySelector(`#panel-effects .ctl[data-path^="fm.pat.mfx."] input[type=range]`);
+  fhRow.focus();
+  const fhShown = !!$("focushelp");
+  fhRow.closest(".ctl").remove(); // as when Ctrl+Z / a type change rebuilds the focused effect view
+  await new Promise((r) => setTimeout(r)); // the MutationObserver that drops the popover runs after this task
+  const fhLeft = !!$("focushelp");
+  renderEffects();
+  // Roland's "NN:" prefixes dropped: do two different raw values now share one label in a list?
+  const dupLists = Object.keys(model.params).filter((path) => model.params[path].enum && !isAssign(path) && model.params[path].control !== "effectType")
+    .filter((path) => { const l = choiceList(path).map(([, t]) => t); return new Set(l).size !== l.length; });
+  // Store: starts at "Choose a slot…" with Store disabled; Changes-summary Send disabled offline
+  lastSlot = null;
+  openStore();
+  const storeEmpty = `${$("store-slot").value === ""}/${$("store-go").disabled}`;
+  $("storedlg").close();
+  connected = false;
+  updateStatus();
+  const sendOff = $("summary").querySelector(".sendbig").disabled;
+  res.push(`goTo=${gpaths.length}/${gbad.length}${gbad.length ? `(${gbad.slice(0, 3).join(",")})` : ""} focusHelp=${fhShown}/${fhLeft} ` +
+           `dupLabelLists=${dupLists.length}${dupLists.length ? `(${dupLists.slice(0, 3).join(",")})` : ""} storeEmpty=${storeEmpty} summarySendOffline=${sendOff} ` +
+           `typeLists=${[model.effects.mfx.discriminator, "fm.pat.cho.chorusType", "fm.pat.rev.reverbType"].map((d) => choiceList(d).slice(0, 2).map(([, l]) => l).join(",")).join("|")}`);
   connected = false;
   log(`SELFTEST ${res.join(" ")}`);
 }

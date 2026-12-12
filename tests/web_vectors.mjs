@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, join } from "node:path";
 import * as sx from "../app/sysex.js";
-import { Patch, display, routing, signalPath } from "../app/patch.js";
+import { Patch, display, options, routing, signalPath, isScale, centre, parseTyped, niceLabel } from "../app/patch.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const model = JSON.parse(readFileSync(join(ROOT, "app/model.json"), "utf8"));
@@ -208,6 +208,60 @@ if (cases.backup) {
       [p.get(`fm.pat.tmt.tmt${n}[1]`), p.get(`fm.pat.tmt.tmt${n}[3]`)]),
     switchKept: p.get("fm.pat.tmt.tmtToneSwitch[3]") === before3, nChanges: changes.length,
   };
+}
+
+// slider helpers: scale lists as sliders, bipolar centre, typed values, sentence-case labels
+{
+  const P = model.params;
+  const pan = P["fm.pat.tone[0].tonePan"], tune = P["fm.pat.common.patchCoarseTune"], down = P["fm.pat.common.pitchBendRangeDown"];
+  out.helpers = {
+    scale: [pan, down, tune, P["fm.pat.tone[0].tvfFilterType"]].map(isScale),
+    centre: [pan, tune, down, P["fm.pat.common.patchLevel"]].map(centre),
+    typed: [[pan, "L20"], [pan, "-20"], [pan, "0"], [tune, "+12"], [tune, "99"], [down, "-5"], [tune, "x"]].map(([p, t]) => parseTyped(p, t, model.waves)),
+    nice: ["TUNE COARSE", "LEGATO Switch", "Receive Hold-1", "RCV EXP", "Low Gain", "MONO/POLY"].map(niceLabel),
+  };
+  // whole-model sweeps: every label of a slider-shown list types back to its own raw value,
+  // every bipolar zero is labelled 0, every scale list runs in one direction
+  const num = (l) => parseFloat(l.replace(/^L(\d)/, "-$1").replace(/^D(\d+):.*/, "$1").replace(/R$/, ""));
+  const scales = Object.entries(P).filter(([, p]) => isScale(p));
+  out.helpers.scaleCount = scales.length;
+  out.helpers.typedRoundTripBad = scales.flatMap(([path, p]) => {
+    const bad = [];
+    for (let r = p.range[0]; r <= p.range[1]; r++) if (parseTyped(p, display(p, r, model.waves), model.waves) !== r) bad.push(`${path}:${r}`);
+    return bad;
+  });
+  out.helpers.scaleNonMonotonic = scales.filter(([, p]) => {
+    const n = p.enum.map(num), d = n.slice(1).map((x, i) => Math.sign(x - n[i]));
+    if (n.some(Number.isNaN)) return false; // note names C-1…G9: ordered by construction
+    return d.some((s) => s !== d[0] || s === 0);
+  }).map(([path]) => path);
+  out.helpers.centreNotZero = Object.entries(P).filter(([, p]) => centre(p) !== null)
+    .filter(([, p]) => !/^[+-]?0(\.0+)?( ?[a-z]+|%)?$/i.test(display(p, centre(p), model.waves))).map(([path]) => path);
+  out.helpers.centreExamples = ["fm.pat.mfx.equalizer-mid1Gain", "fm.pat.mfx.pitchShifter-crs", "fm.pat.cho.delay-fbk", "fm.pat.tone[0].toneCoarseTune"]
+    .map((path) => [centre(P[path]), display(P[path], centre(P[path]), model.waves)]);
+}
+
+// list items without Roland's "NN:" prefixes (critique 2026-12-11): display() and options() agree
+{
+  const P = model.params, src = P["fm.pat.common.matrixControl1Source"], ratio = P["fm.pat.mfx.limiter-ratio"];
+  out.clean = {
+    src: [0, 1, 3, 32, 97, 98].map((r) => display(src, r, model.waves)),
+    opts: options(src).filter(([v]) => [0, 1, 97].includes(v)),
+    wave0: display(P["fm.pat.tone[0].waveNumberL"], 0, model.waves),
+    ratio: [32768, 32769, 32771].map((r) => display(ratio, r, model.waves)),
+  };
+}
+
+// MIDI activity lights: Active Sensing / clock don't count, notes and SysEx do, every send does
+{
+  const { Synth } = await import("../app/midi.js");
+  const s = new Synth(() => {});
+  const seen = [];
+  s.onactivity = (d) => seen.push(d);
+  s.receive([0xfe]); s.receive([0xf8]); s.receive([0x90, 60, 100]); s.receive([0xf0, 0x7e, 0x10, 0x06, 0x02, 0xf7]);
+  s.output = { send: () => {} };
+  await s.send(sx.buildDT1(sx.addrToInt([0x1f, 0, 0, 0]), [0]), 0);
+  out.activity = seen;
 }
 
 process.stdout.write(JSON.stringify(out));

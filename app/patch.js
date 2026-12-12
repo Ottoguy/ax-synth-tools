@@ -254,7 +254,7 @@ export function routing(patch, setup = null) {
   const choFeeds = active.filter((t) => send(t, "Chorus") > 0).map((t) => `Tone ${t + 1}`);
   if (anyVia && g("fm.pat.mfx.mfxChorusSendLevel") > 0) choFeeds.push("MFX CHORUS SEND");
   const choAudible = cho !== 0 && g("fm.pat.cho.chorusLevel") > 0 && choFeeds.length > 0;
-  if (cho === 0) add("info", "chorus", "Chorus is OFF.");
+  if (cho === 0) out.push({ level: "info", unit: "chorus", text: "Chorus is OFF.", offFed: choFeeds.length > 0 });
   else if (g("fm.pat.cho.chorusLevel") === 0) add("warn", "chorus", `Chorus ${typeName("chorus")} is inaudible: CHORUS LEVEL is 0.`);
   else if (!choFeeds.length) add("warn", "chorus", `Chorus ${typeName("chorus")} is inaudible: no tone sends to it (tone CHO sends are 0) and the MFX CHORUS SEND LEVEL is 0 or no tone goes through the MFX.`);
   else add("ok", "chorus", `Chorus ${typeName("chorus")} is fed by ${choFeeds.join(", ")}.`);
@@ -266,7 +266,7 @@ export function routing(patch, setup = null) {
   if (anyVia && g("fm.pat.mfx.mfxReverbSendLevel") > 0) revFeeds.push("MFX REVERB SEND");
   const choSel = g("fm.pat.cho.chorusOutputSelect"); // MAIN, MAIN+REV, REV
   if (choAudible && choSel >= 1) revFeeds.push("the chorus (CHORUS OUTPUT SELECT)");
-  if (rev === 0) add("info", "reverb", "Reverb is OFF.");
+  if (rev === 0) out.push({ level: "info", unit: "reverb", text: "Reverb is OFF.", offFed: revFeeds.length > 0 });
   else if (g("fm.pat.rev.reverbLevel") === 0) add("warn", "reverb", `Reverb ${typeName("reverb")} is inaudible: REVERB LEVEL is 0.`);
   else if (!revFeeds.length) {
     const sends = active.map((t) => `Tone ${t + 1} REV send ${send(t, "Reverb")}`).join(", ");
@@ -278,10 +278,10 @@ export function routing(patch, setup = null) {
 
 // Display text for a raw value (enum label, or number with the Editor's offset).
 export function display(p, raw, waves) {
-  if (p.control === "wave") return raw === 0 ? "0: OFF" : `${raw}: ${waves[raw - 1] ?? "?"}`;
+  if (p.control === "wave") return raw === 0 ? "OFF" : `${raw}: ${waves[raw - 1] ?? "?"}`;
   if (p.enum) {
     const i = p.enumValues ? p.enumValues.indexOf(raw) : raw - (p.range ? p.range[0] : 0);
-    if (i >= 0 && i < p.enum.length) return p.enum[i];
+    if (i >= 0 && i < p.enum.length) return cleanEnum(p.enum)[i];
     return String(raw);
   }
   if (p.displayOffset != null) {
@@ -291,8 +291,83 @@ export function display(p, raw, waves) {
   return String(raw);
 }
 
+// A long value list that is really a scale (pan L64…63R, -15 dB…+15 dB, 0…-48, note
+// names): shown as a slider, the label as its readout. Short lists and lists of
+// words (destinations, types, OFF/ON) stay drop-downs.
+const SCALE_LABEL = /^([+-]?[LD]?\d|\d+R$|[A-G][#b]?-?\d$)/;
+export function isScale(p) {
+  return p.control === "select" && !p.enumValues && p.enum?.length >= 17 && p.range &&
+    p.enum.length === p.range[1] - p.range[0] + 1 && p.enum.every((l) => SCALE_LABEL.test(l));
+}
+
+// Raw value shown as 0 in the middle of the range (bipolar settings: pan, tune,
+// offsets, ±dB), or null. Sliders fill from here outwards.
+export function centre(p) {
+  if (!p.range) return null;
+  const [lo, hi] = p.range;
+  let c = null;
+  if (p.enum && !p.enumValues) {
+    const i = p.enum.findIndex((l) => /^[+-]?0(\.0+)? ?([a-z]+|%)?$/i.test(l));
+    if (i >= 0) c = lo + i;
+  } else if (p.displayOffset != null) c = -p.displayOffset;
+  return c !== null && c > lo && c < hi ? c : null;
+}
+
+// Typed text -> raw value: an exact label ("L20", "+3 dB"), else the number in the
+// shown units (clamped; nearest label for value lists). null = not understood.
+export function parseTyped(p, text, waves) {
+  const t = text.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!t || !p.range) return null;
+  const [lo, hi] = p.range;
+  if (p.enum) {
+    for (let r = lo; r <= hi; r++) if (display(p, r, waves).toLowerCase() === t) return r;
+  }
+  const n = parseFloat(t.replace(/^\+/, ""));
+  if (!Number.isFinite(n)) return null;
+  if (!p.enum) return Math.max(lo, Math.min(hi, Math.round(n - (p.displayOffset || 0))));
+  // pan labels as numbers: L20 = -20, 20R = +20
+  const num = (l) => { const m = /^L(\d+)$|^(\d+)R$/.exec(l); return m ? (m[1] ? -m[1] : +m[2]) : parseFloat(l.replace(/^\+/, "")); };
+  let best = null, bd = Infinity;
+  for (let r = lo; r <= hi; r++) {
+    const x = num(display(p, r, waves));
+    if (Number.isFinite(x) && Math.abs(x - n) < bd) { bd = Math.abs(x - n); best = r; }
+  }
+  return best;
+}
+
+// Roland's ALL-CAPS names in sentence case for the screen ("TUNE COARSE" -> "Tune
+// coarse"); acronyms and words with digits stay. The exact name stays in the tooltip.
+const KEEP_CAPS = new Set("MFX FXM TVF TVA TMT LFO LPF HPF EQ HF LF KF SW ID CC Q L R A B S M W/P CHO REV RCV ENV VEL RES EXP".split(" "));
+// Title Case words after the first go lower case too ("Low Gain" -> "Low gain"), except
+// "Tone" before its number and units.
+const KEEP_WORDS = new Set(["Hz", "kHz"]);
+export function niceLabel(s) {
+  // (parentheses that repeat or spell out the label are already folded into p.short: build_web_model.py fold_parens)
+  const parts = String(s).trim().split(/([\s()]+)/);
+  const out = parts.map((w, i) => {
+    if (w.length < 2 || KEEP_WORDS.has(w)) return w;
+    if (/^tone$/i.test(w) && /^\s+$/.test(parts[i + 1] ?? "") && /^\d/.test(parts[i + 2] ?? "")) return "Tone"; // "TONE 1" -> "Tone 1"
+    if (/^[A-Z][a-z]+(-\d+)?$/.test(w)) return w === "Tone" && /^\s+$/.test(parts[i + 1] ?? "") && /^\d/.test(parts[i + 2] ?? "") ? w : w.toLowerCase();
+    return /[a-z\d]/.test(w) || KEEP_CAPS.has(w) ? w : w.toLowerCase();
+  }).join("");
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+// Roland's numbered list items: "CC01:MODULATION" -> "CC01 MODULATION", "CC88:" -> "CC88",
+// "00:OFF" / "97:AFTERTOUCH" -> "OFF" / "AFTERTOUCH" (raw = the number, so it adds nothing).
+const cleanItem = (l) => l.replace(/^(CC\d+):\s*(.*)$/, (_, cc, n) => (n ? `${cc} ${n}` : cc)).replace(/^\d+:(?=.*[A-Za-z])/, "");
+// a list's labels with the prefix dropped only where that keeps them distinct (Roland has several "nn:OFF" slots)
+const cleanCache = new WeakMap();
+function cleanEnum(list) {
+  if (!cleanCache.has(list)) {
+    const c = list.map(cleanItem);
+    cleanCache.set(list, c.map((l, i) => (c.indexOf(l) === c.lastIndexOf(l) ? l : list[i])));
+  }
+  return cleanCache.get(list);
+}
+
 // [raw, label] pairs for a select control.
 export function options(p) {
   if (!p.enum) return [];
-  return p.enum.map((label, i) => [p.enumValues ? p.enumValues[i] : (p.range ? p.range[0] : 0) + i, label]);
+  return p.enum.map((label, i) => [p.enumValues ? p.enumValues[i] : (p.range ? p.range[0] : 0) + i, cleanEnum(p.enum)[i]]);
 }

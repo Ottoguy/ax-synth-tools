@@ -43,6 +43,75 @@ class WebModel(unittest.TestCase):
             self.assertTrue(e["label"], path)
             self.assertTrue(path in placed or path in members, path)
 
+    def test_every_section_param_is_placed_once(self):
+        """No panel section repeats a setting placed elsewhere (common.play/voices are
+        split from one KB group, fx.mfx_control is re-ordered: neither may drop or duplicate)."""
+        placed = [p for pan in MODEL["panels"] for s in pan["sections"] for p in s["params"]]
+        self.assertEqual(len(placed), len(set(placed)))
+
+    def test_fold_parens(self):
+        """On-screen labels fold a parenthesis that only repeats, abbreviates or spells
+        out the label; one that adds information stays. Inputs are Editor-manual labels
+        (knowledge/patch.toml, e.g. 'RCV HOLD-1 (Receive Hold-1)', 'BOOSTER (TONE 1 & 2)')."""
+        from build_web_model import fold_parens
+        for label, short in [
+                ("MFX CHORUS SEND LEVEL (CHO)", "MFX CHORUS SEND LEVEL"),     # abbreviation of a word
+                ("RCV HOLD-1 (Receive Hold-1)", "Receive Hold-1"),            # the parenthesis spells it out
+                ("VEL SENS (Cutoff Velocity Sens)", "Cutoff Velocity Sens"),  # ... and adds a word
+                ("OUTPUT ASSIGN (PATCH OUTPUT ASSIGN)", "PATCH OUTPUT ASSIGN"),
+                ("LEGATO SW (Switch)", "LEGATO Switch"),                      # expands the last word
+                ("TONE SWITCH (SW) 3", "TONE SWITCH 3"),                      # array index kept
+                ("T1–T4 (Time 1–4) 2", "Time 2"),                             # range -> index
+                ("L0–L4 (Level 0–4) 0", "Level 0"),
+                ("RATE (RATE VALUE) 1", "RATE VALUE 1"),
+                ("DELAY KEYFOLLOW (Delay Time Keyfollow) 2", "Delay Time Keyfollow 2"),
+                # adds information: kept as it is
+                ("BOOSTER (TONE 1 & 2)", "BOOSTER (TONE 1 & 2)"),
+                ("WAVE NUMBER L (Mono)", "WAVE NUMBER L (Mono)"),
+                ("MFX OUTPUT LEVEL (SEND LEVEL OUT)", "MFX OUTPUT LEVEL (SEND LEVEL OUT)"),
+                ("SEND LEVEL OUT (Output Level / TONE OUTPUT LEVEL)", "SEND LEVEL OUT (Output Level / TONE OUTPUT LEVEL)"),
+                ("TONE 1–4 (Tone Switch 1–4) 1-1", "TONE 1–4 (Tone Switch 1–4) 1-1"),  # not a plain index
+                ("CUTOFF", "CUTOFF")]:
+            self.assertEqual(fold_parens(label), short, label)
+
+    def test_generated_short_labels(self):
+        """The model's `short` names: folded parentheses (examples from the Editor-manual
+        labels in knowledge/patch.toml), matrix tone switches named by control and
+        destination (KB matrix.tone_switch note [I]), and no two different settings of
+        one section end up with the same on-screen name."""
+        P2 = MODEL["params"]
+        short = lambda p: P2[p].get("short", P2[p]["label"])
+        self.assertEqual(short("fm.pat.common.legatoSwitch"), "LEGATO Switch")
+        self.assertEqual(short("fm.pat.tone[0].toneReceiveHold-1"), "Receive Hold-1")
+        self.assertEqual(short("fm.pat.tone[2].tvfEnvTime3"), "Time 3")
+        self.assertEqual(short("fm.pat.tone[0].tvfCutoffVelocitySens"), "Cutoff Velocity Sens")
+        self.assertEqual(short("fm.pat.tone[0].tvfEnvVelocitySens"), "Velocity Sens")
+        self.assertEqual(short("fm.pat.tone[1].toneControl2Switch3"), "Matrix control 2 · destination 3")
+        self.assertEqual(short("fm.pat.tmt.booster12"), "BOOSTER (TONE 1 & 2)")   # the tone pair stays
+        for pan in MODEL["panels"]:
+            for s in pan["sections"]:
+                names = {}
+                for p in s["params"]:
+                    names.setdefault(short(p), set()).add(P2[p]["label"])
+                self.assertFalse({n: l for n, l in names.items() if len(l) > 1}, s["id"])
+
+    def test_common_and_mfx_control_layout(self):
+        """Common tab: 'Play' (the PLAY settings, larger rows) then 'Tuning and voices'
+        (the rest of the KB 'common' group), offsets as 'Quick adjustments (all tones)';
+        MFX control one row per control (source, destination, sens); user 2026-12-11."""
+        import build_web_model
+        common = next(pan for pan in MODEL["panels"] if pan["id"] == "common")
+        self.assertEqual([s["id"] for s in common["sections"]],
+                         ["common.play", "common.voices", "common.bend", "common.offset", "common.portamento"])
+        play, voices = common["sections"][0]["params"], common["sections"][1]["params"]
+        self.assertEqual(play, build_web_model.PLAY)
+        self.assertTrue({"fm.pat.common.patchCoarseTune", "fm.pat.common.analogFeel"} <= set(voices))
+        self.assertEqual(common["sections"][3]["title"], "Quick adjustments (all tones)")
+        fx = {s["id"]: s for pan in MODEL["panels"] if pan["id"] == "effects" for s in pan["sections"]}
+        self.assertEqual(fx["fx.mfx_control"]["params"], [p for k in range(1, 5) for p in (
+            f"fm.pat.mfx.mfxControl{k}Source", f"fm.pat.mfx.mfxControlAssign{k}", f"fm.pat.mfx.mfxControl{k}Sens")])
+        self.assertTrue(fx["fx.chorus"]["title"].startswith("Chorus/Delay"))
+
     def test_editor_manual_value_lists_become_labels(self):
         self.assertEqual(MODEL["params"]["fm.pat.cho.chorusOutputSelect"]["enum"], ["MAIN", "MAIN+REV", "REV"])
         self.assertEqual(MODEL["params"]["fm.pat.common.monoPoly"]["enum"], ["MONO", "POLY"])   # forum 'mono' patch stores 0
@@ -55,7 +124,8 @@ class WebModel(unittest.TestCase):
             "toneDelayMode", "toneDelayTime", "tvfFilterType", "tvfCutoffFrequency", "toneOutputAssign", "toneDrySendLevel",
             "toneChorusSendLevelMFX", "toneReverbSendLevelMFX", "toneChorusSendLevelNonMFX", "toneReverbSendLevelNonMFX"]))
         common_tab = [p for pan in MODEL["panels"] if pan["id"] == "common" for s in pan["sections"] for p in s["params"]]
-        self.assertTrue(common_tab and all(P2[p]["simple"] for p in common_tab))   # everything on the Common tab
+        expert_common = {"fm.pat.common.patchCategory", "fm.pat.common.patchPriority", "fm.pat.common.patchOutputAssign"}  # user 2026-12-11
+        self.assertEqual({p for p in common_tab if not P2[p]["simple"]}, expert_common)   # the rest of the Common tab is simple
         matrix_tab = [p for pan in MODEL["panels"] if pan["id"] == "matrix" for s in pan["sections"] for p in s["params"]]
         self.assertFalse(any(P2[p]["simple"] for p in matrix_tab))
         self.assertFalse(any(P2[p]["simple"] for p in P2 if "mfxControl" in p))      # MFX control: expert only
@@ -322,6 +392,45 @@ class WebCodec(unittest.TestCase):
         # factory GUITAR AMP SIMULATOR patches store pan 32832 = centre (captures/backup)
         self.assertEqual(self.out["display"][6:], ["L64", "0", "63R", "400 Hz", "12-STAGE", "12"])
 
+
+    def test_list_labels_without_number_prefix(self):
+        """Roland's list items keep their words but lose the 'NN:' prefix (raw = that number, critique
+        2026-12-11): Script.xml source table '00:OFF' -> 'OFF', 'CC01:MODULATION' -> 'CC01 MODULATION',
+        unnamed 'CC03:' -> 'CC03', '97:AFTERTOUCH' -> 'AFTERTOUCH'; options() shows the same text,
+        raw values unchanged. Ratios such as '2:1' (limiter, Editor manual Effects List) are not
+        prefixes and stay; wave 0 reads 'OFF'."""
+        c = self.out["clean"]
+        # Roland's table has several OFF slots (0, 32, 98…): those keep their number so they stay distinct
+        self.assertEqual(c["src"], ["00:OFF", "CC01 MODULATION", "CC03", "32:OFF", "AFTERTOUCH", "98:OFF"])
+        self.assertEqual(c["opts"], [[0, "00:OFF"], [1, "CC01 MODULATION"], [97, "AFTERTOUCH"]])
+        self.assertEqual(c["wave0"], "OFF")
+        self.assertEqual(c["ratio"], ["1.5:1", "2:1", "100:1"])
+
+    def test_slider_helpers(self):
+        """DAW-style sliders (user 2026-12-10): long numeric value lists become sliders, bipolar
+        settings fill from their 0, typed values map to raw values, labels in sentence case."""
+        h = self.out["helpers"]
+        self.assertEqual(h["scale"], [True, True, False, False])
+        self.assertEqual(h["centre"], [64, 64, None, None])
+        self.assertEqual(h["typed"], [44, 44, 64, 76, 112, 5, None])
+        self.assertEqual(h["nice"], ["Tune coarse", "Legato switch", "Receive hold-1", "RCV EXP", "Low gain", "Mono/poly"])
+
+    def test_slider_helpers_whole_model(self):
+        """Every value list shown as a slider (user 2026-12-10) keeps its raw range: each label typed
+        back gives exactly its own raw value (so what is sent is unchanged, 32768-based effect values
+        included), each list runs in one direction, and every bipolar fill starts at a value labelled 0
+        (labels from app/model.json, i.e. Script.xml panTable / Editor manual value lists)."""
+        h = self.out["helpers"]
+        self.assertGreater(h["scaleCount"], 300)
+        self.assertEqual(h["typedRoundTripBad"], [])
+        self.assertEqual(h["scaleNonMonotonic"], [])
+        self.assertEqual(h["centreNotZero"], [])
+        self.assertEqual(h["centreExamples"], [[32783, "0 dB"], [32792, "+0 semi"], [32817, "0%"], [64, "0"]])
+
+    def test_midi_activity_lights(self):
+        """Status-bar MIDI lights: Active Sensing (FE) and clock (F8) don't light IN, a played note and
+        a SysEx reply do; every message sent lights OUT."""
+        self.assertEqual(self.out["activity"], ["in", "in", "out"])
 
     def test_diff_lists_exactly_the_changes(self):
         d = self.out["diff"]
