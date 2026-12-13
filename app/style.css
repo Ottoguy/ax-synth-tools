@@ -553,14 +553,17 @@ header { padding: 0; }
 header > .bar { margin: 0; padding: 14px 20px 10px; color: var(--ink); color-scheme: dark;
   background: linear-gradient(100deg, #15142a, #252244 55%, #1b2a40);
   --paper: #15142a; --white: #2b2946; --tint: #211f3a; --rule: #403d61; --edge: #8a86ad; --ink: #eeedf7; --muted: #b0adca;
-  --on-ink: #15142a; --accent-ink: #ff8a52;
+  --on-ink: #15142a; --accent-ink: #ff8a52; --bad-ink: #ff6f61; --ok-ink: #5fcf8c;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eeedf7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 header > .bar h1 { font-weight: 800; letter-spacing: -.015em; }
 header > .bar button:disabled { background: transparent; color: var(--edge); border-color: var(--rule); }
+header > .bar .status.off { background: var(--white); border: 1px solid var(--rule); }
+header > .tabrow button.sendbig:disabled { background: transparent; border-color: var(--rule); }
+@media (max-width: 1000px) { header > .bar { padding: 10px 20px 4px; } }
 header > .tabrow { padding: 8px 20px 0; border-top: 1px solid rgba(0, 0, 0, .25);
   background: linear-gradient(90deg, color-mix(in srgb, var(--st-pitch) 10%, var(--paper)), color-mix(in srgb, var(--st-amp) 9%, var(--paper)) 50%, color-mix(in srgb, var(--st-fx) 10%, var(--paper))); }
 /* the current tab is a paper tab that opens into the page below */
-header nav button.active { background: var(--paper); }
+header nav button.active { background: var(--paper); position: relative; margin-bottom: -1px; padding-bottom: 11px; } /* covers the header rule */
 header nav button.tab-expert { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 header nav button.tab-expert.active { background: var(--tint); }
 header .livebox { background: color-mix(in srgb, var(--paper) 70%, transparent); }
