@@ -1,0 +1,24 @@
+// Graphite theme (user 2026-12-13: "anthracite-graphite", mostly greyscale; light a bit darker, dark a bit lighter).
+// Palettes from `ng generate @angular/material:theme-color` (primary graphite #4b5157, tertiary signal blue #2f6bdc).
+// theme-type color-scheme: every token is a light-dark() pair, so `color-scheme: dark` on <html> switches the theme.
+@use '@angular/material' as mat;
+@use './theme-colors' as graphite;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: graphite.$primary-palette, tertiary: graphite.$tertiary-palette, theme-type: color-scheme),
+    typography: (plain-family: 'Segoe UI Variable Text, Segoe UI, system-ui, sans-serif', brand-family: 'Archivo, Segoe UI, sans-serif'),
+    density: -2,
+  ));
+  // surfaces: light a shade darker than Material's default, dark a shade lighter
+  @include mat.theme-overrides((
+    surface: light-dark(#e3e4e6, #26282c),
+    surface-container-lowest: light-dark(#f2f3f4, #2c2f33),
+    surface-container-low: light-dark(#ebecee, #2a2d31),
+    surface-container: light-dark(#dcdee1, #303338),
+    surface-container-high: light-dark(#d4d7da, #363a3f),
+    surface-container-highest: light-dark(#cdd0d4, #3d4146),
+  ));
+}
+html.dark { color-scheme: dark; }

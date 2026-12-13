@@ -773,5 +773,252 @@ class WebShapes(unittest.TestCase):
             (self.assertNotEqual if w == "STEP" else self.assertEqual)(svg[f"{w}/0/28"], svg[f"{w}/1/28"], w)
 
 
+
+# The Angular editor (web/, user 2026-12-13) copies app.js's pure helpers into web/src/app/core.ts.
+# Both run here on the same patches: core.ts via Node's type stripping, app.js's declarations cut out by name.
+CORE_PARITY = r"""
+const [root] = process.argv.slice(2), fs = await import("fs"), url = (f) => `file:///${root}/${f}`;
+const src = fs.readFileSync(`${root}/app/app.js`, "utf8"), model = JSON.parse(fs.readFileSync(`${root}/app/model.json`, "utf8"));
+const core = await import(url("web/src/app/core.ts")), { Patch, options, niceLabel } = await import(url("app/patch.js"));
+const decl = (name) => { // a top-level declaration: its first line plus the indented / closing lines after it
+  const i = src.search(new RegExp(`^(function ${name}\\(|const ${name} )`, "m"));
+  if (i < 0) throw new Error(`app.js: ${name} not found`);
+  const lines = src.slice(i).split("\n"), out = [lines[0]];
+  for (const l of lines.slice(1)) { if (l.trim() && /^[\s}\])]/.test(l)) out.push(l); else break; }
+  return out.join("\n");
+};
+const names = ["PLAIN", "TONE_HEAD", "TONE_JUMP", "PLAIN_VALUES", "ABBR", "isAssign", "effectKindOf", "plainValue", "choiceList", "pickerGroups", "SHAPES"];
+let patch;
+const app = new Function("model", "getPatch", "options", "niceLabel", "let patch; const use = () => { patch = getPatch(); };" +
+  names.map(decl).join("\n") + "\n" + src.slice(src.indexOf("const pathD"), src.indexOf("// Column headers")) +
+  `; return { use, ${names.join(", ")} };`)(model, () => patch, options, niceLabel);
+const out = { bad: [], n: { choice: 0, picker: 0, shape: 0, plain: 0 } };
+const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 120)} / core ${JSON.stringify(b)?.slice(0, 120)}`); };
+for (const k of ["PLAIN", "TONE_HEAD", "TONE_JUMP"]) eq(k, app[k], core[k]);
+const paths = Object.keys(model.params).filter((p) => p.startsWith("fm.pat."));
+const a8e = (f) => Patch.fromA8e(model, new Uint8Array(fs.readFileSync(`${root}/${f}`)));
+for (const [tag, p] of [["INIT", Patch.initial(model)], ["guitar", a8e("patches/guitar.a8e")], ["guitar01", a8e("patches/guitar01.a8e")]]) {
+  patch = p; app.use();
+  for (const q of paths) {
+    eq(`${tag} choiceList ${q}`, app.choiceList(q), core.choiceList(model, patch, q)); out.n.choice++;
+    eq(`${tag} pickerGroups ${q}`, app.pickerGroups(q)?.items ?? null, core.pickerGroups(model, q)?.items ?? null); out.n.picker++;
+    const m = model.params[q];
+    eq(`${tag} labelOf ${q}`, app.PLAIN[m.kb] || niceLabel(m.short || m.label), core.labelOf(m));
+  }
+  for (const id of Object.keys(app.SHAPES)) for (let t = 0; t < 4; t++) { eq(`${tag} ${id} ${t}`, app.SHAPES[id](t), core.SHAPES[id](model, patch, t)); out.n.shape++; }
+}
+patch = Patch.initial(model); app.use();
+for (const t of model.effects.mfx.types) { // MFX Control Assign lists follow the type
+  patch.changeEffectType("mfx", t.number);
+  for (let k = 1; k <= 4; k++) { const q = `fm.pat.mfx.mfxControlAssign${k}`; eq(`mfx ${t.number} ${q}`, app.choiceList(q), core.choiceList(model, patch, q)); out.n.choice++; }
+}
+const T = (n) => `fm.pat.tone[0].${n}`, shape = (what, id) => { eq(what, app.SHAPES[id](0), core.SHAPES[id](model, patch, 0)); out.n.shape++; };
+for (let ty = 0; ty < model.params[T("tvfFilterType")].enum.length; ty++) for (const c of [0, 64, 127]) for (const r of [0, 127]) {
+  patch.set(T("tvfFilterType"), ty); patch.set(T("tvfCutoffFrequency"), c); patch.set(T("tvfResonance"), r);
+  shape(`filter ${ty}/${c}/${r}`, "tone.tvf");
+}
+for (let w = 0; w < model.params[T("lfoWaveForm[0]")].enum.length; w++) for (const st of [0, 1]) for (const kt of [0, 1]) {
+  patch.set(T("lfoWaveForm[0]"), w); patch.set(T("lfoStepType"), st); patch.set(T("lfoKeyTrigger[0]"), kt);
+  for (let k = 1; k <= 16; k++) patch.set(T(`lfoStep${k}`), k % 2 ? 28 : 100);
+  shape(`lfo ${w}/${st}/${kt}`, "tone.lfo");
+}
+for (const end of [0, 1]) {
+  for (const pre of ["pitchEnv", "tvfEnv", "tvaEnv"]) for (const s of ["Level0", "Level1", "Level2", "Level3", "Level4", "Time1", "Time2", "Time3", "Time4", "Depth"])
+    if (model.params[T(pre + s)]) patch.set(T(pre + s), model.params[T(pre + s)].range[end]);
+  for (const id of ["tone.pitch_env", "tone.tvf_env", "tone.tva_env"]) shape(`${id} end ${end}`, id);
+}
+for (const q of paths) for (const [, l] of options(model.params[q])) { eq(`plainValue ${l}`, app.plainValue(String(l)), core.plainValue(String(l))); out.n.plain++; }
+console.log(JSON.stringify(out));
+"""
+
+
+# Angular components can't be imported in Node (decorators, Angular imports): the pure parts are cut out of the
+# .ts source, their types stripped (node:module stripTypeScriptTypes), and run with tiny signal/inject stand-ins.
+SCREEN_PARITY = r"""
+const [root] = process.argv.slice(2), fs = await import("fs"), { stripTypeScriptTypes } = await import("node:module");
+const url = (f) => `file:///${root}/${f}`, read = (f) => fs.readFileSync(`${root}/${f}`, "utf8");
+const src = read("app/app.js"), model = JSON.parse(read("app/model.json"));
+const core = await import(url("web/src/app/core.ts")), { Patch, options, niceLabel } = await import(url("app/patch.js"));
+const decl = (name) => {
+  const i = src.search(new RegExp(`^(function ${name}\\(|const ${name} )`, "m"));
+  if (i < 0) throw new Error(`app.js: ${name} not found`);
+  const lines = src.slice(i).split("\n"), out = [lines[0]];
+  for (const l of lines.slice(1)) { if (l.trim() && /^[\s}\])]/.test(l)) out.push(l); else break; }
+  return out.join("\n");
+};
+let patch, systemValues;
+const names = ["PLAIN_VALUES", "ABBR", "isAssign", "effectKindOf", "plainValue", "choiceList", "targetChoices", "beamCC", "slotOptions"];
+const app = new Function("model", "getPatch", "getSys", "options", "niceLabel", "document", "Option",
+  "let patch, systemValues; const use = () => { patch = getPatch(); systemValues = getSys(); };" + names.map(decl).join("\n") + `; return { use, ${names.join(", ")} };`)(
+  model, () => patch, () => systemValues, options, niceLabel,
+  { createElement: () => ({ label: "", items: [], append(o) { this.items.push(o); } }) }, function (text, value) { return { text, value }; });
+const ts = (file, from) => { const s = read(file); return stripTypeScriptTypes(s.slice(s.indexOf(from)).replace(/^export /, "")); };
+const dialogs = read("web/src/app/dialogs.ts"), sg = dialogs.slice(dialogs.indexOf("export function slotGroups"));
+const slotGroups = new Function(stripTypeScriptTypes(sg.slice(0, sg.search(/\n}\r?\n/) + 3).replace(/^export /, "")) + "; return slotGroups;")();
+const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
+const ed = { model, version: () => 0, get: (q) => patch.get(q), systemValues: () => systemValues };
+Object.defineProperty(ed, "patch", { get: () => patch });
+const Controllers = new Function("inject", "signal", "computed", "Editor", "choiceList", "options", /^const SRC_AFTERTOUCH = .*$/m.exec(read("web/src/app/controllers.ts"))[0] + "\n" + ts("web/src/app/controllers.ts", "export class Controllers") + "; return Controllers;")(
+  () => ed, signal, computed, null, core.choiceList, options);
+const out = { bad: [], n: { beam: 0, target: 0, slot: 0 } };
+const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 160)} / web ${JSON.stringify(b)?.slice(0, 160)}`); };
+// slot lists: app.js slotOptions groups = dialogs.ts slotGroups
+const sel = { items: [], append(o) { this.items.push(o); } };
+patch = Patch.initial(model); systemValues = undefined; app.use(); app.slotOptions(sel, (f) => f.slot);
+eq("slot groups", sel.items.map((g) => [g.label, g.items.map((o) => [o.text, o.value])]), slotGroups(model).map((g) => [g.label, g.slots.map((f) => [f.slot, f.n])]));
+out.n.slot = slotGroups(model).reduce((a, g) => a + g.slots.length, 0);
+out.groups = slotGroups(model).map((g) => g.label);
+// D-Beam CC for every beamAssign raw value
+const sys = (raw) => ({ "fm.system.controller.beamAssign": raw, "fm.system.controller.beamRangeLower": 0, "fm.system.controller.beamRangeUpper": 127 });
+const c = new Controllers(), beam = () => c.sections().find((s) => s.title === "D-Beam");
+const [lo, hi] = model.readonly.params.find((q) => q.path === "fm.system.controller.beamAssign").range;
+out.beam = {};
+for (let raw = lo; raw <= hi; raw++) {
+  systemValues = sys(raw); app.use();
+  const web = Number(/sends CC(\d+)/.exec(beam().note)?.[1]);
+  eq(`beam raw ${raw}`, app.beamCC(), web); out.beam[raw] = web; out.n.beam++;
+}
+// Target lists: every Target row of every section, both "expert targets" states, = app.js (targetChoices, or choiceList where app.js has no box)
+const a8e = (f) => Patch.fromA8e(model, new Uint8Array(fs.readFileSync(`${root}/${f}`)));
+const beamed = Patch.initial(model); beamed.set("fm.pat.common.matrixControl2Source", 70); beamed.set("fm.pat.common.matrixControl2Destination1", 30);
+for (const [tag, p, raw] of [["INIT", Patch.initial(model), 0], ["guitar", a8e("patches/guitar.a8e"), 69], ["guitar01", a8e("patches/guitar01.a8e"), 68], ["beam CC70", beamed, 68]]) {
+  patch = p; systemValues = sys(raw); app.use();
+  for (const all of [false, true]) for (const s of c.sections()) {
+    c.all.set(Object.fromEntries([[s.title, all]]));
+    for (const r of s.rows.filter((r) => r.target)) {
+      const want = s.xt ? app.targetChoices(r.path, all) : app.choiceList(r.path); // app.js: only mod bar / aftertouch have the box
+      const norm = (l) => l.map(([x, t, g]) => (g ? [x, t, g] : [x, t]));
+      const got = s.xt ? c.targets(r.path, s.title)() : core.choiceList(model, patch, r.path); // = the template's [list] binding (checked below)
+      eq(`${tag} ${s.title} ${r.path} all=${all}`, norm(want), norm(got)); out.n.target++;
+    }
+  }
+}
+if (!fs.readFileSync(`${root}/web/src/app/controllers.ts`, 'utf8').includes('[list]="r.target && s.xt ? targets(r.path, s.title) : null"')) out.bad.push('controllers.ts: Target lists not filtered by the expert-targets box only');
+console.log(JSON.stringify(out));
+"""
+
+
+# web/src/app/diagram.ts claims to be a verbatim port of app.js diagram() / edgePaths(); effects.ts warnings and the
+# OFF note follow app.js updateStatus. Both sides run on the same patches (random routings around INIT and the forum patches).
+DIAGRAM_PARITY = r"""
+const [root] = process.argv.slice(2), fs = await import("fs"), { stripTypeScriptTypes } = await import("node:module");
+const url = (f) => `file:///${root}/${f}`, read = (f) => fs.readFileSync(`${root}/${f}`, "utf8");
+const src = read("app/app.js"), model = JSON.parse(read("app/model.json"));
+const { Patch, display, signalPath, routing } = await import(url("app/patch.js"));
+const web = await import(url("web/src/app/diagram.ts"));
+const decl = (name) => {
+  const i = src.search(new RegExp(`^(function ${name}\\(|const ${name} )`, "m"));
+  if (i < 0) throw new Error(`app.js: ${name} not found`);
+  const lines = src.slice(i).split("\n"), out = [lines[0]];
+  for (const l of lines.slice(1)) { if (l.trim() && /^[\s}\])]/.test(l)) out.push(l); else break; }
+  return out.join("\n");
+};
+let patch, effectView;
+const app = new Function("model", "getPatch", "getView", "display", "signalPath",
+  "let patch, effectView; const use = () => { patch = getPatch(); effectView = getView(); };" + decl("diagram") + "\n" + decl("edgePaths") + "; return { use, diagram, edgePaths };")(
+  model, () => patch, () => effectView, display, signalPath);
+// effects.ts Effects class: route / warnings / offNote with signal stand-ins
+let sys = null;
+const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
+const ed = { model, version: () => 0, systemValues: () => sys };
+Object.defineProperty(ed, "patch", { get: () => patch });
+const es = read("web/src/app/effects.ts"), consts = es.slice(es.indexOf("const VIEW"), es.indexOf("// Effects tab"));
+const Effects = new Function("inject", "signal", "computed", "Editor", "DomSanitizer", "routing", "signalPath", "diagram", "edgePaths",
+  stripTypeScriptTypes(consts + es.slice(es.indexOf("export class Effects")).replace(/^export /, "")) + "; return Effects;")(
+  (t) => (t === "san" ? {} : ed), signal, computed, "Editor", "san", routing, signalPath, web.diagram, web.edgePaths);
+const out = { bad: [], n: { svg: 0, edge: 0, note: 0 } };
+const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 160)} / web ${JSON.stringify(b)?.slice(0, 160)}`); };
+const a8e = (f) => Patch.fromA8e(model, new Uint8Array(fs.readFileSync(`${root}/${f}`)));
+let seed = 7; const rnd = (n) => ((seed = (seed * 1103515245 + 12345) % 2147483648) % n);
+const variants = [];
+for (const [tag, base] of [["INIT", Patch.initial(model)], ["guitar", a8e("patches/guitar.a8e")], ["guitar01", a8e("patches/guitar01.a8e")]]) {
+  variants.push([tag, base]);
+  for (let k = 0; k < 40; k++) { // random routings: output assigns, tone switches, sends, effect types, levels, chorus output select
+    const p = base.clone(), set = (q, v) => p.set(q, v);
+    set("fm.pat.common.patchOutputAssign", [0, 1, 13][rnd(3)]);
+    for (let t = 0; t < 4; t++) {
+      set(`fm.pat.tmt.tmtToneSwitch[${t}]`, rnd(2));
+      set(`fm.pat.tone[${t}].toneOutputAssign`, model.params[`fm.pat.tone[${t}].toneOutputAssign`].enumValues?.[rnd(2)] ?? rnd(2));
+      for (const s of ["toneDrySendLevel", "toneChorusSendLevelMFX", "toneChorusSendLevelNonMFX", "toneReverbSendLevelMFX", "toneReverbSendLevelNonMFX"]) set(`fm.pat.tone[${t}].${s}`, [0, 1, 64, 127][rnd(4)]);
+      set(`fm.pat.tone[${t}].waveNumberL`, rnd(314));
+    }
+    p.changeEffectType("mfx", rnd(79)); p.changeEffectType("chorus", rnd(3)); p.changeEffectType("reverb", rnd(5));
+    for (const q of ["fm.pat.mfx.mfxDrySendLevel", "fm.pat.mfx.mfxChorusSendLevel", "fm.pat.mfx.mfxReverbSendLevel", "fm.pat.cho.chorusLevel", "fm.pat.rev.reverbLevel"]) set(q, [0, 1, 127][rnd(3)]);
+    set("fm.pat.cho.chorusOutputSelect", rnd(3));
+    variants.push([`${tag} #${k}`, p]);
+  }
+}
+const setups = [null, { mfx1Switch: 1, chorusSwitch: 1, reverbSwitch: 1 }, { mfx1Switch: 0, chorusSwitch: 0, reverbSwitch: 0 }];
+const fx = new Effects();
+for (const [tag, p] of variants) for (const view of ["mfx", "chorus", "reverb"]) {
+  patch = p; effectView = view; app.use();
+  eq(`${tag} view ${view} svg`, app.diagram(signalPath(patch)), web.diagram(model, patch, signalPath(patch), view)); out.n.svg++;
+  for (const key of ["toneCho", "toneRev", "mfxOut", "mfxCho", "mfxRev", "outAssign", "choLevel", "choSel", "revLevel", "nope"]) { eq(`${tag} edge ${key}`, app.edgePaths(key), web.edgePaths(patch, key)); out.n.edge++; }
+  for (const st of setups) {
+    sys = st && Object.fromEntries([...Object.entries(st).map(([k, v]) => [`fm.setup.${k}`, v]), ["fm.system.common.x", 5]]);
+    fx.view.set(view);
+    const r = routing(patch, st);
+    eq(`${tag} warnings`, r.filter((x) => x.level === "warn").map((x) => x.text), fx.warnings());
+    const unit = { chorus: "Chorus/Delay", reverb: "Reverb" }[view];
+    const want = unit && r.some((x) => x.unit === view && x.offFed) ? `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.` : "";
+    eq(`${tag} ${view} offnote`, want, fx.offNote()); out.n.note++;
+  }
+}
+out.offFed = variants.filter(([, p]) => routing(p).some((x) => x.offFed)).length;
+out.warn = variants.filter(([, p]) => routing(p).some((x) => x.level === "warn")).length;
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(NODE and (ROOT / "web/src/app/core.ts").exists(), "node or web/ not present")
+class WebAngularCore(unittest.TestCase):
+    def _run(self, script):
+        run = subprocess.run([NODE, "--input-type=module", "-", ROOT.as_posix()], input=script, capture_output=True, text=True)
+        if run.returncode:
+            raise RuntimeError(run.stderr)
+        return json.loads(run.stdout)
+
+    def test_controllers_and_slot_lists_match_app_js(self):
+        """dialogs.ts slotGroups = app.js slotOptions (Librarian manual: Bank 1-8 x Number 1-32 = 8 groups of 32);
+        controllers.ts beam CC = app.js beamCC for every beamAssign raw value (beam table has no CC32 slot:
+        raw 68 = CC70, CLAUDE.md §11; Erratum2: the D-Beam sends CC01-31, 33-95); every Target list on the
+        Controllers tab (INIT, guitar*.a8e, a patch with a Matrix Control on the beam's CC70) = app.js, with
+        and without 'Show expert targets'."""
+        out = self._run(SCREEN_PARITY)
+        self.assertEqual(out["n"]["slot"], 256)
+        self.assertEqual(len(out["groups"]), 8)
+        self.assertEqual({k: out["beam"][k] for k in ("0", "30", "31", "68", "93")}, {"0": 1, "30": 31, "31": 33, "68": 70, "93": 95})
+        self.assertNotIn(32, out["beam"].values())
+        self.assertGreater(out["n"]["target"], 20)
+        self.assertEqual(out["bad"], [])
+
+    def test_effects_diagram_and_notes_match_app_js(self):
+        """diagram.ts diagram()/edgePaths() give the same SVG and popover paths as app.js diagram()/edgePaths() (all three
+        effect views; INIT, guitar*.a8e and 40 random routings of each: output assigns, tone switches, sends, effect types,
+        levels, CHORUS OUTPUT SELECT); effects.ts warnings and OFF note = app.js updateStatus (routing(); no System read,
+        Setup effect switches on, and off)."""
+        out = self._run(DIAGRAM_PARITY)
+        self.assertEqual(out["bad"], [])
+        self.assertEqual(out["n"]["svg"], 123 * 3)
+        self.assertGreater(out["offFed"], 0)  # the OFF note case really occurs
+        self.assertGreater(out["warn"], 0)
+
+    """web/src/app/core.ts (Angular editor) = app/app.js for the helpers it ports (user 2026-12-13:
+    'reuse app/patch.js, sysex.js, midi.js unchanged'; the screen helpers were copied, so they can drift)."""
+
+    def test_ported_helpers_give_the_same_output_as_app_js(self):
+        """choiceList and pickerGroups items for every fm.pat value on INIT, guitar.a8e and guitar01.a8e,
+        MFX Control Assign lists for all 79 MFX types, labelOf, plainValue on every list label, PLAIN /
+        TONE_HEAD / TONE_JUMP, and every Shape drawing (all tones of those patches; every filter type x
+        cutoff x resonance, every LFO waveform x step type x key trigger, envelopes at both range ends)."""
+        run = subprocess.run([NODE, "--input-type=module", "-", ROOT.as_posix()], input=CORE_PARITY, capture_output=True, text=True)
+        if run.returncode:
+            raise RuntimeError(run.stderr)
+        out = json.loads(run.stdout)
+        self.assertEqual(out["bad"], [])
+        self.assertGreater(out["n"]["shape"], 100)  # the sweeps really ran
+        self.assertGreater(out["n"]["choice"], 5000)
+
+
 if __name__ == "__main__":
     unittest.main()

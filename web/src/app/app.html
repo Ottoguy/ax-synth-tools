@@ -1,0 +1,86 @@
+<header>
+  <mat-toolbar class="bar">
+    <h1>AX-Synth Editor</h1>
+    <span class="status" [class]="ed.status().kind" role="status">{{ ed.status().text }}</span>
+    <button mat-flat-button class="connect" (click)="ed.connect()" [disabled]="ed.connected()">Connect</button>
+    <button mat-stroked-button (click)="read()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Read the sound the synth is playing now')">Read</button>
+    <span class="sep"></span>
+    <input class="name" [value]="name()" (change)="ed.rename($any($event.target).value)" maxlength="12" aria-label="Sound name" />
+    <span class="sep"></span>
+    <mat-select class="slot" [value]="slot()" (selectionChange)="slot.set($event.value)" aria-label="Stored sound to load" panelClass="ax-panel">
+      @for (g of slotGroups; track g.label) {
+        <mat-optgroup [label]="g.label">@for (f of g.slots; track f.n) { <mat-option [value]="f.n">{{ f.slot }}  {{ f.name }}</mat-option> }</mat-optgroup>
+      }
+    </mat-select>
+    <button mat-stroked-button (click)="load()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Read this memory slot (read-only) and play it via the synth\'s working copy')">Load</button>
+    <button mat-stroked-button (click)="newPatch()" matTooltip="Start from a blank sound (Roland's INIT PATCH)">New</button>
+    <button mat-stroked-button (click)="file.click()" matTooltip="Open a sound file (.a8e)">Open…</button>
+    <input #file type="file" accept=".a8e" hidden (change)="open($event)" />
+    <span class="sep"></span>
+    <button mat-stroked-button (click)="save()" matTooltip="Save this sound as a file (.a8e)"><span class="long">Save .a8e</span><span class="short">Save</span></button>
+    <button mat-stroked-button (click)="store()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Store this sound permanently in one of the synth\'s 256 memory slots (asks first)')"><span class="long">Store in synth slot…</span><span class="short">Store…</span></button>
+  </mat-toolbar>
+  <div class="tabrow">
+    <nav mat-tab-nav-bar [tabPanel]="tp" mat-stretch-tabs="false" class="tabs">
+      @for (t of tabs; track t.id) {
+        <a mat-tab-link [active]="tab() === t.id" (click)="show(t.id)" [class]="'g-' + t.group" [class.gstart]="$index > 0 && tabs[$index - 1].group !== t.group"
+           [class.warn]="t.id === 'effects' && ed.routeWarn()" [attr.title]="t.id === 'effects' && ed.routeWarn() ? 'An effect is set up but can\'t be heard: see the warnings on the Effects tab' : null">
+          @if (t.short) { <span class="long">{{ t.title }}</span><span class="short">{{ t.short }}</span> } @else { {{ t.title }} }@if (t.id === 'changes') { ({{ ed.changes().length }}) }
+        </a>
+      }
+    </nav>
+    <div class="sendctl">
+      <mat-slide-toggle [checked]="ed.live()" (change)="ed.live.set($event.checked)"><span class="long">Send changes live</span><span class="short">Live</span></mat-slide-toggle>
+      <button mat-flat-button class="send" (click)="ed.sendWhole()" [disabled]="!ed.connected()"><span class="long">Send whole sound + check</span><span class="short">Send + check</span></button>
+    </div>
+  </div>
+</header>
+
+<mat-tab-nav-panel #tp>
+  <main>
+    @switch (tab()) {
+      @case ('tones') { <ax-tones /> }
+      @case ('changes') { <ax-changes /> }
+      @case ('controllers') { <ax-controllers /> }
+      @case ('effects') { <ax-effects /> }
+      @case ('help') { <div class="helptab" [innerHTML]="helpHtml()"></div> }
+      @case ('system') {
+        <section class="sec"><h2>System and setup (read-only)</h2>
+          <p class="help">The synth's own settings, read with the sound (Connect or Read). They're not part of the sound and this editor never changes them.</p>
+          @if (ed.system().length) {
+            <table class="systable">@for (r of ed.system(); track r.label) { <tr><td>{{ r.label }}</td><td>{{ r.text }}</td></tr> }</table>
+          } @else { <p class="note">Connect (or click Read) to see them.</p> }
+        </section>
+      }
+      @case ('log') { <section class="sec"><h2>MIDI log</h2><pre class="log">@for (l of ed.logLines(); track $index) {{{ l }}
+}</pre></section> }
+      @default {
+        @if (panel()) {
+          @for (s of sections(); track s.id) {
+            <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
+          }
+        } @else {
+          <section class="sec"><h2>{{ tab() === 'help' ? 'Help' : 'Not built yet' }}</h2>
+            <p class="help">This part is still in the current editor; the Angular editor is being built next to it.</p></section>
+        }
+      }
+    }
+  </main>
+</mat-tab-nav-panel>
+
+@if (ed.readout(); as r) {
+  <div id="readout" [class.show]="r.show" [class.left]="r.top !== null" [style.top.px]="r.top" aria-hidden="true" [style.--w]="200 + 700 * r.frac" [style.--p.%]="r.frac * 100">
+    <span class="rl">{{ r.label }}</span><b class="rv">{{ r.text }}</b><div class="axis"></div></div>
+}
+<footer>
+  <span class="leds" aria-hidden="true" matTooltip="MIDI messages to (OUT) and from (IN) the synth">
+    <i [class.lit]="ed.activity().out"></i>OUT <i [class.lit]="ed.activity().in"></i>IN</span>
+  <button mat-icon-button (click)="ed.undo()" [disabled]="!ed.canUndo()" aria-label="Undo (Ctrl+Z)" matTooltip="Undo (Ctrl+Z)">
+    <svg viewBox="0 0 24 24"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></svg></button>
+  <button mat-icon-button (click)="ed.redo()" [disabled]="!ed.canRedo()" aria-label="Redo (Ctrl+Y)" matTooltip="Redo (Ctrl+Y)">
+    <svg viewBox="0 0 24 24" style="transform: scaleX(-1)"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></svg></button>
+  <span class="last">{{ ed.last() }}</span>
+  @if (ed.verify(); as v) { <span class="verify" [class]="v.kind">{{ v.text }}</span> }
+  <span class="note">Edits go to the <b>working copy</b> · only Store changes a stored sound</span>
+  <button mat-stroked-button (click)="toggleTheme()">{{ dark() ? 'Light' : 'Dark' }}</button>
+</footer>

@@ -1,0 +1,64 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Editor } from './editor.service';
+import { Setting } from './setting';
+
+// Per-section expert settings, remembered by section title (same localStorage key as app/).
+const KEY = 'axsynth.xopen';
+const openSet = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
+export function expertState(title: string) {
+  const s = signal(openSet().has(title));
+  return {
+    open: s,
+    toggle() {
+      s.set(!s());
+      const all = openSet(); s() ? all.add(title) : all.delete(title);
+      try { localStorage.setItem(KEY, JSON.stringify([...all])); } catch {}
+    },
+  };
+}
+
+// A titled group of settings (Common, TMT, Matrix, Effects): simple settings always,
+// the rest behind "Show expert settings (n)"; sections with no simple settings show everything.
+@Component({
+  selector: 'ax-section',
+  imports: [Setting, MatButtonModule, MatTooltipModule],
+  template: `
+    <h2>{{ title() }}
+      @if (more()) { <button mat-icon-button class="q" [matTooltip]="more()" matTooltipClass="ax-tip" aria-label="About this section">?</button> }
+    </h2>
+    @if (help()) { <p class="help">{{ help() }}</p> }
+    @if (expert().length && simple().length) {
+      <button mat-stroked-button class="xbtn" (click)="x.toggle()" [attr.aria-expanded]="x.open()">
+        {{ x.open() ? 'Hide expert settings' : 'Show expert settings (' + expert().length + ')' }}
+      </button>
+    }
+    @if (rowSize()) {
+      <!-- Matrix: one row per matrix control (source, then 4 destination / sens pairs) -->
+      <div class="grid matrix">
+        @for (row of rows(); track $index) { <div class="mrow">@for (path of row; track path) { <ax-setting [path]="path" /> }</div> }
+      </div>
+    } @else {
+      <div class="grid">
+        @for (path of visible(); track path) { <ax-setting [path]="path" /> }
+      </div>
+    }`,
+  host: { class: 'sec' },
+})
+export class Section {
+  readonly ed = inject(Editor);
+  readonly title = input.required<string>();
+  readonly help = input('');
+  readonly more = input('');
+  readonly params = input.required<string[]>();
+  readonly rowSize = input(0); // >0: lay the settings out in rows of this many
+  readonly rows = computed(() => { const n = this.rowSize(), v = this.visible(); return Array.from({ length: Math.ceil(v.length / n) }, (_, i) => v.slice(i * n, i * n + n)); });
+  readonly key = input('');       // the expert-state key, when the title changes (an effect type's section: one per unit)
+  readonly xs = computed(() => expertState(this.key() || this.title()));
+  get x() { return this.xs(); }
+  readonly shownParams = computed(() => this.params().filter((p) => { const q = this.ed.model.params[p]; return q && !q.hidden && q.control !== 'text'; }));
+  readonly simple = computed(() => this.shownParams().filter((p) => this.ed.model.params[p].simple));
+  readonly expert = computed(() => this.shownParams().filter((p) => !this.ed.model.params[p].simple));
+  readonly visible = computed(() => (this.x.open() || !this.simple().length ? this.shownParams() : this.simple()));
+}
