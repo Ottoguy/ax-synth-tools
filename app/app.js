@@ -552,10 +552,8 @@ function renderPanels() {
     const g = document.createElement("div");
     g.className = "tabgroup";
     g.setAttribute("role", "group");
-    if (caption) {
-      g.setAttribute("aria-label", caption);
-      g.append(Object.assign(document.createElement("span"), { className: "tabcap", textContent: caption }));
-    }
+    g.dataset.group = caption.toLowerCase() || "help"; // groups are told apart by their look, not a caption (user 2026-12-13)
+    if (caption) g.setAttribute("aria-label", caption);
     for (const pan of list) {
       const btn = document.createElement("button");
       btn.textContent = pan.title;

@@ -43,7 +43,7 @@ p, li { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255, 79, 0, .35); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* tiny tracked labels: the specimen's UI voice */
-.cap, .tabcap, .tonejump .cap { font: 600 var(--fs-xs)/1 var(--ui); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.cap, .tonejump .cap { font: 600 var(--fs-xs)/1 var(--ui); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
 
 /* ---------------------------------------------------------------- controls */
 button, select, input { font: inherit; color: var(--ink); background: var(--white); border: 1px solid var(--edge);
@@ -124,10 +124,8 @@ nav { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 4px 12px; pa
 .sendctl { flex: none; }
 @media (max-width: 1100px) { .livebox { padding: 5px 8px; } button.sendbig { padding: 6px 12px; } }
 .tabgroup[hidden] { display: none; }
-.tabcap { margin-right: 6px; }
 /* below 1600px the group captions give their width to the tabs; below 1000px the tabs get a row of their own */
-@media (max-width: 1600px) { .tabcap { display: none; } header nav { column-gap: 4px; } header nav button { padding-left: 7px; padding-right: 7px; }
-  .tabgroup + .tabgroup { padding-left: 6px; border-left: 1px solid var(--rule); } }
+@media (max-width: 1600px) { header nav button { padding-left: 7px; padding-right: 7px; } }
 @media (max-width: 1000px) { .tabrow { flex-wrap: wrap; } .tabrow nav { order: 3; flex: 1 0 100%; } }
 nav button { border: 0; border-radius: var(--r) var(--r) 0 0; background: transparent; padding: 8px 10px 10px; min-height: 0; font-weight: 600; white-space: nowrap;
   box-shadow: inset 0 -3px 0 transparent; transition: box-shadow var(--ease), background var(--ease), color var(--ease); }
@@ -560,10 +558,20 @@ header > .bar button:disabled { background: transparent; color: var(--edge); bor
 header > .bar .status.off { background: var(--white); border: 1px solid var(--rule); }
 header > .tabrow button.sendbig:disabled { background: transparent; border-color: var(--rule); }
 @media (max-width: 1000px) { header > .bar { padding: 10px 20px 4px; } }
+/* the header's bottom rule is drawn by the strip itself (not a border), so tabs can cover it without overflowing the scrolling nav */
+header { border-bottom: 0; }
+header nav { overflow-y: hidden; }
 header > .tabrow { padding: 8px 20px 0; border-top: 1px solid rgba(0, 0, 0, .25);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--st-pitch) 10%, var(--paper)), color-mix(in srgb, var(--st-amp) 9%, var(--paper)) 50%, color-mix(in srgb, var(--st-fx) 10%, var(--paper))); }
+  background: linear-gradient(var(--ink), var(--ink)) bottom / 100% 1px no-repeat, linear-gradient(90deg, color-mix(in srgb, var(--st-pitch) 10%, var(--paper)), color-mix(in srgb, var(--st-amp) 9%, var(--paper)) 50%, color-mix(in srgb, var(--st-fx) 10%, var(--paper))); }
 /* the current tab is a paper tab that opens into the page below */
-header nav button.active { background: var(--paper); position: relative; margin-bottom: -1px; padding-bottom: 11px; } /* covers the header rule */
-header nav button.tab-expert { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-header nav button.tab-expert.active { background: var(--tint); }
+header nav button.active { background: var(--paper); } /* paints over the strip's bottom rule, so it opens into the page */
+/* tab groups (user 2026-12-13: no captions): each group is its own segment with its own surface:
+   Sound = light panel, Advanced = grey (expert), Tools = outlined only; the current tab is paper in all */
+header nav { column-gap: 14px; }
+header .tabgroup { gap: 0; padding: 3px 3px 0; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+header .tabgroup[data-group="sound"] { background: color-mix(in srgb, var(--paper) 72%, transparent); border-color: color-mix(in srgb, var(--paper) 40%, var(--rule)); }
+header .tabgroup[data-group="advanced"] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+header .tabgroup[data-group="tools"] { border-color: var(--edge); border-style: dashed; }
+header nav button.tab-expert { background: transparent; }
+header nav button.tab-expert.active { background: var(--paper); }
 header .livebox { background: color-mix(in srgb, var(--paper) 70%, transparent); }
