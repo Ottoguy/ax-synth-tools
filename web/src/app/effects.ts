@@ -19,7 +19,7 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
       <h2>Signal path</h2>
       @if (warnings().length) { <ul class="routing">@for (w of warnings(); track w) { <li class="warn">{{ w }}</li> }</ul> }
       <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)" (keydown.enter)="key($event)" (keydown.space)="key($event)"></div>
-      @if (edit(); as e) {
+      @if (edited(); as e) {
         <div class="edgeedit"><div class="grid">@for (p of e.paths; track p) { <ax-setting [path]="p" [name]="edgeName(p)" [class.inactive]="dim(e.key, p)" /> }</div>
           @if (!e.paths.length) { <p>No tone is switched on.</p> }
           @if (e.key === 'outAssign') { <p class="hint">The per-tone settings only count when the sound's OUTPUT ASSIGN is TONE.</p> }
@@ -39,7 +39,9 @@ export class Effects {
   readonly ed = inject(Editor);
   private san = inject(DomSanitizer);
   readonly view = signal('mfx');
-  readonly edit = signal<{ key: string; paths: string[] } | null>(null);
+  readonly edit = signal<string | null>(null); // the diagram value being edited
+  // its settings follow the patch (Ctrl+Z, a tone switched on/off), so the list never goes stale
+  readonly edited = computed(() => { const key = this.edit(); return key ? (this.ed.version(), { key, paths: edgePaths(this.ed.patch, key) as string[] }) : null; });
   dim(key: string, p: string) { return key === 'outAssign' && toneOf(p) !== null && !this.byTone(); } // per-tone assign while the sound's isn't TONE
   byTone() { return this.ed.get('fm.pat.common.patchOutputAssign') === 13; }
   edgeName(p: string) { const t = toneOf(p); return t === null ? '' : `Tone ${t + 1}: ${labelOf(this.ed.model.params[p])}`; }
@@ -82,6 +84,6 @@ export class Effects {
     const t = ev.target as Element, go = t.closest('[data-go]')?.getAttribute('data-go'), key = t.closest('[data-edit]')?.getAttribute('data-edit');
     if (go === 'tones') location.hash = 'tones';
     else if (go) { this.view.set(go); this.edit.set(null); }
-    else if (key) this.edit.set({ key, paths: edgePaths(this.ed.patch, key) });
+    else if (key) this.edit.set(key);
   }
 }
