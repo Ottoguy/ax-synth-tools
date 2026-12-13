@@ -1,6 +1,6 @@
 # CLAUDE.md: ax-synth-ai project context
 
-Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. Last updated 2026-09-29 (web editor UI: pickers, expert targets, changes columns).
+Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. Last updated 2026-12-13 (web editor: critique fixes — Tones columns, matrix rows, plain lists).
 
 ## 1. Goal and current phase
 
@@ -34,7 +34,7 @@ Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. L
 - Python: **`py -3`** (3.14). `python` isn't on PATH. Every run prints a harmless `Could not find platform independent libraries <prefix>` on stderr; redirect with `2>$null`. Exit code 255 when piping into `Select-Object -First` is also harmless.
 - `.venv/` (project-local) exists **only** for `pypdf` (used by `research/tools/pdf2txt.py`); run it as `.\.venv\Scripts\python.exe`. Everything else is stdlib-only and runs with `py -3`.
 - PowerShell mangles quotes passed to native exes. Put non-trivial Python in a script file, not in `py -3 -c "..."`.
-- Tests: `py -3 -m unittest discover -s tests` (**125 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
+- Tests: `py -3 -m unittest discover -s tests` (**128 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
 - Git repo, branch `main`, remote `origin` = github.com/Ottoguy/ax-synth-tools. Commit/push only when the user asks. `.gitignore`: see §9.
 
 ## 4. Repository map
@@ -106,7 +106,7 @@ ax-synth-ai/
 │   ├── factory.py            factory Tone list access
 │   └── knowledge.py          knowledge-base lookup (describe(path), effect(kind, n), concept(id), param(id))
 ├── tests/test_schema.py      74 evidence tests (§10)
-├── tests/test_web.py         51 web-editor tests (model current/complete, each setting placed once, fold_parens + short labels, Common/MFX-control layout, simple-mode rules, picker categories, effect labels, list labels without number prefixes, dark-theme wiring, per-section expert wiring + unique section keys, help without article numbers, hidden values still stored/sent/reset, CHORUS OUTPUT SELECT raw values in the backup, slider helpers + whole-model slider sweeps, MIDI activity lights; effect undo/diff; JS codec via Node = Python = Roland bytes; guard)
+├── tests/test_web.py         54 web-editor tests (model current/complete, each setting placed once, fold_parens + short labels, Common/MFX-control layout, simple-mode rules, picker categories, effect labels, list labels without number prefixes, dark-theme wiring, per-section expert wiring + unique section keys, help without article numbers, hidden values still stored/sent/reset, CHORUS OUTPUT SELECT raw values in the backup, slider helpers + whole-model slider sweeps, MIDI activity lights; effect undo/diff; JS codec via Node = Python = Roland bytes; guard)
 ├── tests/web_vectors.mjs     Node runner for test_web.py
 └── research/
     ├── README.md             index: question -> file
@@ -137,6 +137,8 @@ ax-synth-ai/
         ├── experiment-rq1-temporary-patch.syx   10 read-only RQ1s (9 patch blocks + SystemController size 0x50), NOT sent
         └── guitar-temporary.syx, guitar01-temporary.syx   forum patches as 9 DT1s to Temporary Patch, NOT sent
 ```
+
+**Web editor UI decisions 2026-12-12/13 (user + impeccable critique, `.impeccable/critique/2026-12-13…`):** Tones tab = columns: label column a white field closed by an ink rule (user chose neutral over the orange tint), faint bands (--stripe 4%) behind tone columns 2 and 4 through whole sections, LFO 1/2 as two subcolumns per tone, top order Copy a tone → Jump to → Edit together/tone heads; the tone header stays pinned at every size (compact under 1100 px wide or 820 px tall); "edit together" selection drawn in ink (orange = changed only); tone section descriptions and the manual's text of other sections (model `more`, generator PLAIN_HELP) open from a "?" on the heading; sections without simple settings (TMT, Matrix) are always open, no button; Matrix = one row per matrix control; Controllers' expert targets use the same button (.xbtn.xt), extra targets in an "Other targets" optgroup; matrix/MFX-control source and destination lists in plain words (app.js plainValue, lists only); Store/Start-from slot lists grouped by Librarian bank; disabled header buttons and the Store dialog say what's missing; help panel tips folded into "Sound-design tips (n)" with real bullet lists; numerals' weight floor 370; --fs-xs 12 px; header captions hidden below 1600 px (2 rows down to ~1100 px).
 
 ## 5. Generation pipeline (run from repo root)
 

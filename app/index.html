@@ -83,9 +83,10 @@
       (open that file here and store it again). If that read fails, nothing is written.</p>
     <label class="check big"><input id="store-backup" type="checkbox">
       I have a backup of all my sounds, or I don't mind losing the sound in this slot.</label>
-    <p class="help">Afterwards the editor reads the slot back to check it. Whether it survives switching the synth off hasn't been tested
-      on this synth yet: switch it off and on, then choose that slot under <b>Start from</b> and click <b>Load</b> to confirm.</p>
+    <p class="help">Afterwards the editor reads the slot back to check it. Then switch the synth off and on, choose that slot under
+      <b>Start from</b> and click <b>Load</b> to confirm it was kept.</p>
     <p id="store-result" class="verify"></p>
+    <p id="store-why" class="help" aria-live="polite"></p>
     <div class="buttons">
       <button id="store-cancel">Cancel</button>
       <button id="store-go" class="danger" disabled>Store in slot</button>

@@ -359,6 +359,45 @@ class WebModel(unittest.TestCase):
         self.assertEqual(sorted(t for t in set(titles) if titles.count(t) > 1), [])
         self.assertFalse([t for t in titles if t.startswith("effect:")])  # reserved for the effect views
 
+    def test_plain_section_leads(self):
+        """Critique 2026-12-13 (F8): sections whose description was the manual's wording lead with
+        plain words; the manual's text stays available as "more" (the heading's '?'), unchanged
+        and without research markup."""
+        import re as _re
+        secs = {s["id"]: s for p in MODEL["panels"] for s in p["sections"]}
+        for sid in ("common.bend", "common.portamento", "tmt.structure", "tmt.velocity", "common.matrix",
+                    "common.matrix.tone1", "fx.mfx_control"):
+            self.assertIn("more", secs[sid], sid)
+            self.assertNotEqual(secs[sid]["help"], secs[sid]["more"], sid)
+            self.assertNotRegex(secs[sid]["help"], r"\b(SOURCE|DESTINATION|SENS|TYPE 01)\b", sid)
+        self.assertIn("Instead of system exclusive messages", secs["fx.mfx_control"]["more"])
+        self.assertFalse([s["id"] for s in secs.values() if _re.search(r"\[(I|D |F\]|3P)|See concept|knowledge/", s.get("more", ""))])
+
+    def test_plain_names_point_at_real_settings(self):
+        """app.js PLAIN (on-screen names) and PLAIN_VALUES (plain-word lists) are keyed by KB id:
+        a typo would silently fall back to Roland's name. The ribbon labels follow the Editor
+        manual p.24 (BEND RANGE UP = touch controller all the way right, DOWN = left)."""
+        import re as _re
+        js = (ROOT / "app/app.js").read_text(encoding="utf-8")
+        kbs = {p.get("kb") for p in MODEL["params"].values()}
+        plain = _re.search(r"const PLAIN = \{(.*?)\};", js, _re.S).group(1)
+        names = dict(_re.findall(r'"([\w.]+)":\s*"([^"]+)"', plain))
+        self.assertGreaterEqual(len(names), 8)
+        self.assertEqual([k for k in names if k not in kbs], [])
+        values = _re.search(r"const PLAIN_VALUES = new Set\(\[(.*?)\]\)", js, _re.S).group(1)
+        self.assertEqual([k for k in _re.findall(r'"([\w.]+)"', values) if k not in kbs], [])
+        self.assertIn("right", names["common.bend_up"])
+        self.assertIn("left", names["common.bend_down"])
+
+    def test_matrix_section_is_four_rows_of_nine(self):
+        """The Matrix tab draws common.matrix as one row per Matrix Control by slicing its
+        params in nines (app.js renderPanels: source + 4 x (destination, sens)); this holds
+        only while the section lists them in that order (Script.xml PatchCommon order)."""
+        s = next(s for p in MODEL["panels"] for s in p["sections"] if s["id"] == "common.matrix")
+        expect = [f"fm.pat.common.matrixControl{c}{n}" for c in range(1, 5)
+                  for n in ["Source"] + [f"{k}{d}" for d in range(1, 5) for k in ("Destination", "Sens")]]
+        self.assertEqual(s["params"], expect)
+
     def test_help_has_no_article_numbers(self):
         """'?' help (user 2026-12-12): Synth Secrets is credited once in a footnote; no
         part numbers or 'SSnn' in the tips, principles or concepts shown in the panel."""

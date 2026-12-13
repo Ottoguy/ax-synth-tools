@@ -399,7 +399,7 @@
     "dos": [
       "Do use foundry orange (#ff4f00) only for live or changed state and the actions that send sound; use orange ink (#b03600) whenever orange must be text.",
       "Do put Simple settings on white with a hairline border and Expert settings on the warm tint (#ebeae5) with a muted label.",
-      "Do let numeral weight follow the value (300-800 in rows, 200-900 in the readout) and keep numerals tabular.",
+      "Do let numeral weight follow the value (370-800 in rows, 200-900 in the readout) and keep numerals tabular.",
       "Do open sections with a 1px ink rule and an Archivo sentence-case heading.",
       "Do draw icons, including status marks (check, cross, warning), as SVG masks in currentColor.",
       "Do keep corners at 2px, except points and tokens (circles, pills).",

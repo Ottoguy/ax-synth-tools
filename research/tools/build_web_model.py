@@ -48,6 +48,20 @@ READONLY_AREAS = [  # System/Setup: shown read-only (user decision 2026-09-28)
 PLAY = [f"fm.pat.common.{n}" for n in ("patchLevel", "patchPan", "octaveShift", "monoPoly", "legatoSwitch", "legatoRetrigger")]
 SIMPLE_GROUPS = {"common", "common.bend", "common.offset", "common.portamento",
                  "fx.mfx", "fx.chorus", "fx.reverb", "tone.output"}
+# Section leads in plain words (critique 2026-12-13, F8). The Editor manual's description (EM p.15-43) stays
+# available as "more", shown from the heading's "?". [I] wording; the facts follow the manual's text.
+PLAIN_HELP = {
+    "common.bend": "How far the ribbon bends the pitch, in semitones up (slide right) and down (slide left).",
+    "common.portamento": "Glide from one note's pitch to the next instead of jumping.",
+    "tmt.structure": "Which tones are on, and how tones 1 + 2 and tones 3 + 4 are combined: side by side (type 1) or one shaping the other. "
+                     "The booster (structure types 3 and 4) adds distortion.",
+    "tmt.velocity": "Per tone: how hard you must play for it to sound, so you can split or crossfade tones by touch; "
+                    "and whether a matrix control may switch tones on and off (TMT control switch).",
+    "common.matrix": "Let the mod bar, the aftertouch knob, the D-Beam or another controller change up to four settings each while you play, by the amount you set.",
+    "common.matrix.tone": "Which tones each matrix control acts on: ON, OFF, or REV (the other way).",
+    "fx.mfx_control": "Let the mod bar, the aftertouch knob or another controller change up to four multi-effect settings while you play.",
+}
+
 SIMPLE_IDS = {"tone.coarse_tune", "tone.fine_tune", "tone.wave_number",
               "tone.delay_mode", "tone.delay_time", "tone.filter_type", "tone.cutoff",
               "tone.level", "tone.pan",
@@ -174,6 +188,9 @@ def fold_parens(label: str) -> str:
     (every word is in it, or abbreviates one of its words),
     'LEGATO SW (Switch)' -> 'LEGATO Switch' (expands the last word),
     'T1–T4 (Time 1–4) 2' -> 'Time 2' (an array element: the range becomes the index)."""
+    r = re.match(r"^(.*\S)\s+\d+–\d+\s+(\d+)$", label)  # 'STEP 1–16 4' -> 'STEP 4': the range becomes the index
+    if r:
+        return f"{r.group(1)} {r.group(2)}"
     m = re.match(r"^(.*\S)\s*\(([^()]+)\)(?:\s+(\d+))?$", label)
     if not m:
         return label
@@ -566,6 +583,13 @@ def build() -> dict:
                                 dict(sec("fx.chorus", sections.get("fx.chorus", [])),
                                      title=re.sub(r"^Chorus\b", "Chorus/Delay", heading_case(groups["fx.chorus"]["title"]))),
                                 sec("fx.reverb", sections.get("fx.reverb", []))]})
+
+    # plain-words section leads (critique 2026-12-13, F8); the manual's text moves to the heading's "?" ("more")
+    for pan in panels:
+        for sc in pan["sections"]:
+            lead = PLAIN_HELP.get(sc["id"]) or (PLAIN_HELP["common.matrix.tone"] if sc["id"].startswith("common.matrix.tone") else None)
+            if lead:
+                sc["more"], sc["help"] = sc["help"], lead
 
     # --- effect types: per-type parameter lists with Editor-manual labels ------------
     assign = mfx_assign_tables(sj)
