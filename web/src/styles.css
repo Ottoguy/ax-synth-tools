@@ -104,7 +104,7 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .pairhead .pair span { font: 600 11px/1 inherit; letter-spacing: .1em; text-transform: uppercase; color: var(--mat-sys-on-surface-variant); padding-left: 8px; }
 /* LFO 1/2 subcolumns are narrow: the slider takes the whole first line, value and reset go under it */
 .pair .setting.bare:not(.wide) { grid-template-columns: minmax(0, 1fr) 24px; row-gap: 0; padding: 2px 2px 2px 6px; }
-.pair .setting.bare:not(.wide) mat-slider { grid-column: 1 / -1; }
+.pair .setting.bare:not(.wide) :is(mat-slider, input.range) { grid-column: 1 / -1; }
 .pair .setting.bare:not(.wide) output { text-align: left; padding-left: 4px; }
 .pair .setting.bare.wide { grid-template-columns: minmax(0, 1fr) 24px; padding-left: 4px; }
 .cell.sel .setting { outline: 1px dashed var(--mat-sys-on-surface); }
@@ -183,6 +183,24 @@ ul.routing li.warn::before { content: "⚠ "; }
   left: min(var(--mid), var(--val)); right: calc(100% - max(var(--mid), var(--val))); background: var(--mat-sys-on-surface); }
 .mat-mdc-slider.bipolar .mdc-slider__track::before { content: ""; position: absolute; left: var(--mid); top: 50%; width: 2px; height: 10px; transform: translate(-1px, -50%);
   background: var(--mat-sys-on-surface-variant); }
+
+/* plain range input in tone cells (setting.ts): drawn like the Material slider; the fill runs from the 0 (bipolar) or the start.
+   Thumb 16 px (as Material's): its centre sits at 8px + (100% − 16px) · fraction */
+input.range { --a: calc(8px + (100% - 16px) * min(var(--m), var(--v))); --b: calc(8px + (100% - 16px) * max(var(--m), var(--v)));
+  --off: color-mix(in srgb, var(--mat-sys-on-surface) 30%, transparent); --ink: var(--mat-sys-on-surface);
+  appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+input.range.bipolar { background: linear-gradient(var(--mat-sys-on-surface-variant), var(--mat-sys-on-surface-variant)) no-repeat
+  calc(7px + (100% - 14px) * var(--m)) center / 2px 10px; } /* % here = width − 2 px (the tick) */
+input.range:not(.bipolar) { --a: 0px; } /* the fill starts at the track's edge */
+input.range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px;
+  background: linear-gradient(to right, var(--off) var(--a), var(--ink) var(--a), var(--ink) var(--b), var(--off) var(--b)); }
+input.range::-moz-range-track { height: 3px; border-radius: 2px;
+  background: linear-gradient(to right, var(--off) var(--a), var(--ink) var(--a), var(--ink) var(--b), var(--off) var(--b)); }
+input.range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; border: 0; border-radius: 50%; background: var(--ink); }
+input.range::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ink); }
+input.range:focus-visible { outline: none; }
+input.range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--mat-sys-surface), 0 0 0 5px var(--ink); }
+input.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--mat-sys-surface), 0 0 0 5px var(--ink); }
 
 /* "?" help (help.ts) */
 .qbtn { border: 1px solid var(--mat-sys-outline-variant); background: none; color: var(--mat-sys-on-surface-variant); border-radius: 50%;

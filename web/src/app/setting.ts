@@ -33,10 +33,17 @@ import { openHelp } from './help';
         }
       </mat-select>
     } @else {
+      @if (bare()) {
+        <!-- tone cells: a plain range input (user 2026-12-13); ~290 Material sliders made the Tones tab take 1.1 s to open -->
+        <input type="range" class="range" [min]="p().range[0]" [max]="p().range[1]" step="1" [value]="value()" [class.bipolar]="mid() !== null"
+               [style.--m]="midPct() / 100" [style.--v]="valPct() / 100" (input)="drag($event)" [attr.aria-label]="label()"
+               (dblclick)="setv(p().default)" (wheel)="wheel($event)" />
+      } @else {
       <mat-slider [min]="p().range[0]" [max]="p().range[1]" step="1" [class.bipolar]="mid() !== null" [style.--mid.%]="midPct()" [style.--val.%]="valPct()">
         <input matSliderThumb [value]="value()" (input)="drag($event)" [attr.aria-label]="label()"
                (dblclick)="setv(p().default)" (wheel)="wheel($event)" />
       </mat-slider>
+      }
       @if (typing()) {
         <input class="typein" #box [value]="shown()" spellcheck="false" [attr.aria-label]="'Type a value for ' + label()"
                (keydown)="typeKey($event, box.value)" (blur)="typed(box.value, false)" />
@@ -115,7 +122,7 @@ export class Setting {
   // capture phase on the host: Material's slider must never see a Shift press, or its thumb stops following [value]
   private fineListener = this.host.nativeElement.addEventListener('pointerdown', (e: PointerEvent) => this.fine(e), true);
   fine(e: PointerEvent) {
-    if (!e.shiftKey || e.button !== 0 || !(e.target as Element).closest('mat-slider')) return;
+    if (!e.shiftKey || e.button !== 0 || !(e.target as Element).closest('mat-slider, input[type=range]')) return;
     e.preventDefault(); e.stopPropagation();
     (e.target as HTMLElement).focus();
     const x0 = e.clientX, v0 = this.value(), stop = new AbortController();
