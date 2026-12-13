@@ -58,6 +58,7 @@
         @for (s of sections(); track s.id) {
           <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
         }
+        @if (tab() === 'matrix') { <ax-tones [matrix]="true" /> }
       }
     }
   </main>
@@ -67,6 +68,7 @@
   <div id="readout" [class.show]="r.show" [class.left]="r.top !== null" [style.top.px]="r.top" aria-hidden="true" [style.--w]="200 + 700 * r.frac" [style.--p.%]="r.frac * 100">
     <span class="rl">{{ r.label }}</span><b class="rv">{{ r.text }}</b><div class="axis"></div></div>
 }
+@if (focusHelp(); as h) { <div id="focushelp" role="tooltip" [style.left.px]="h.left" [style.top.px]="h.top" [style.bottom.px]="h.bottom">{{ h.text }}</div> }
 <footer>
   <span class="leds" aria-hidden="true" matTooltip="MIDI messages to (OUT) and from (IN) the synth">
     <i [class.lit]="ed.activity().out"></i>OUT <i [class.lit]="ed.activity().in"></i>IN</span>

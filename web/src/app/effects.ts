@@ -6,7 +6,7 @@ import { Setting } from './setting';
 import { signalPath, labelOf, toneOf } from './core';
 import { diagram, edgePaths } from './diagram';
 
-const VIEW: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.mfx_control': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
+export const VIEW: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.mfx_control': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
 const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
 
 // Effects tab: the signal-path diagram; clicking MFX / Chorus/Delay / Reverb picks the one effect view shown,
@@ -38,7 +38,7 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
 export class Effects {
   readonly ed = inject(Editor);
   private san = inject(DomSanitizer);
-  readonly view = signal('mfx');
+  readonly view = this.ed.effectView;
   readonly edit = signal<string | null>(null); // the diagram value being edited
   // its settings follow the patch (Ctrl+Z, a tone switched on/off), so the list never goes stale
   readonly edited = computed(() => { const key = this.edit(); return key ? (this.ed.version(), { key, paths: edgePaths(this.ed.patch, key) as string[] }) : null; });

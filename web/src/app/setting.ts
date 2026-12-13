@@ -14,7 +14,7 @@ import { openHelp } from './help';
 @Component({
   selector: 'ax-setting',
   imports: [MatSliderModule, MatSelectModule, MatTooltipModule, MatButtonModule],
-  host: { class: 'setting', '[class.changed]': 'changed()', '[class.simple]': 'p().simple', '[class.bare]': 'bare()', '[class.wide]': 'select()' },
+  host: { class: 'setting', '[attr.data-path]': 'path()', '[class.changed]': 'changed()', '[class.simple]': 'p().simple', '[class.bare]': 'bare()', '[class.wide]': 'select()' },
   template: `
     @if (!bare()) { <span class="name"><span>{{ label() }}</span><button class="qbtn" [matTooltip]="tip()" matTooltipClass="ax-tip" (click)="help($event)" [attr.aria-label]="'Help: ' + label()">?</button></span> }
     @if (select()) {

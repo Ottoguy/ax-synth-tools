@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, afterRenderEffect, computed, inject, signal } from '@angular/core';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -25,6 +25,8 @@ const TABS: Tab[] = [
   { id: 'log', title: 'MIDI log', group: 'tools' }, { id: 'help', title: '?', group: 'help' },
 ];
 
+const tabOf = () => (TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'common'); // #store etc. aren't tabs
+
 @Component({
   selector: 'app-root',
   imports: [MatSelectModule, MatDialogModule, MatToolbarModule, MatButtonModule, MatTabsModule, MatSlideToggleModule, MatTooltipModule, Section, Tones, Changes, Controllers, Effects],
@@ -33,7 +35,7 @@ const TABS: Tab[] = [
 export class App {
   readonly ed = inject(Editor);
   readonly tabs = TABS;
-  readonly tab = signal(location.hash.slice(1) || 'common');
+  readonly tab = signal(tabOf());
   private dialog = inject(MatDialog);
   readonly slotGroups = slotGroups(this.ed.model);
   readonly slot = signal(0);
@@ -54,7 +56,7 @@ export class App {
   readonly dark = signal(document.documentElement.classList.contains('dark'));
   readonly name = computed(() => (this.ed.version(), this.ed.patch.name()));
   readonly panel = computed(() => this.ed.model.panels.find((p: any) => p.id === this.tab()));
-  // sections of a generic panel (Matrix: the tone switches are not shown here)
+  // sections of a generic panel (Matrix: the tone switches come after them, as tone columns)
   readonly sections = computed(() => {
     const pan = this.panel();
     if (!pan) return [];
@@ -62,12 +64,28 @@ export class App {
   });
 
   constructor() {
+    addEventListener('scroll', () => this.hideHelp(), { passive: true, capture: true }); // any scroll, also inside a scroll box
+    if (location.hash === '#store') queueMicrotask(() => this.store()); // shortcut (app.js)
     if (new URLSearchParams(location.search).has('selftest')) import('./selftest').then((t) => t.runSelftest(this.ed));
     fetch('help.html').then((r) => r.text()).then((t) => this.helpHtml.set(this.san.bypassSecurityTrustHtml(t)));
     // sticky Tones header sits under the page header, whatever its height
     queueMicrotask(() => { const h = document.querySelector('header'); if (h) new ResizeObserver(() => document.documentElement.style.setProperty('--hdr', `${h.offsetHeight}px`)).observe(h); });
   }
-  @HostListener('window:hashchange') onHash() { this.tab.set(location.hash.slice(1) || 'common'); }
+  // keyboard help (app.js #focushelp): a setting focused from the keyboard shows its explanation under (or over) its row
+  readonly focusHelp = signal<{ text: string; left: number; top: number | null; bottom: number | null; rowTop: number } | null>(null);
+  // a long help text that runs off the bottom goes above its row instead (measured once drawn, as app.js)
+  private flipHelp = afterRenderEffect(() => {
+    const h = this.focusHelp(), el = document.getElementById('focushelp');
+    if (h && el && h.top !== null && el.getBoundingClientRect().bottom > innerHeight - 40) this.focusHelp.set({ ...h, top: null, bottom: innerHeight - h.rowTop + 6 });
+  });
+  @HostListener('window:focusin', ['$event']) onFocus(e: FocusEvent) {
+    const t = e.target as Element, row = t.closest?.('ax-setting'), p = row && this.ed.model.params[row.getAttribute('data-path')!];
+    if (!p?.help || !t.matches(':focus-visible') || t.matches('.qbtn')) { this.focusHelp.set(null); return; }
+    const r = row!.getBoundingClientRect();
+    this.focusHelp.set({ text: p.help, left: Math.max(8, Math.min(r.left, innerWidth - 420)), top: r.bottom + 6, bottom: null, rowTop: r.top });
+  }
+  @HostListener('window:focusout') hideHelp() { this.focusHelp.set(null); }
+  @HostListener('window:hashchange') onHash() { this.tab.set(tabOf()); }
   show(id: string) { this.tab.set(id); history.replaceState(null, '', `#${id}`); }
   toggleTheme() {
     this.dark.set(!this.dark());

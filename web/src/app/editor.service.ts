@@ -16,6 +16,7 @@ export class Editor {
   readonly verify = signal<{ text: string; kind: string } | null>(null);
   readonly logLines = signal<string[]>([]);
   readonly linked = signal<Set<number>>(new Set());
+  readonly effectView = signal('mfx'); // the Effects tab's unit (MFX / Chorus/Delay / Reverb), shared so Changes can jump to it
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly changes = computed(() => (this.version(), this.patch ? this.patch.diff(this.original) : []));

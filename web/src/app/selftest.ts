@@ -5,7 +5,7 @@ import { Patch, addrToInt, hex, userPatchAddress } from './core';
 // (DT1s are written into it, RQ1s answered from it). Result: body[data-selftest] (JSON) + one SELFTEST log line.
 // Checks the throttled sends, Edit together, reset, undo/redo, effect type changes (block, then type byte),
 // Send + check, Load, the whole Store flow (and its abort when the backup read fails), Copy a tone + undo, a refused
-// name, Revert all, and that every DT1 lands only in the Temporary Patch or the chosen slot.
+// name, Revert all, the Changes tab's jump to a setting, and that every DT1 lands only in the Temporary Patch or the chosen slot.
 export async function runSelftest(ed: Editor) {
   const m = ed.model, mem = new Map<number, number>(), sent: number[][] = [];
   const TEMP = m.meta.temporaryPatch, last = m.blocks[m.blocks.length - 1], TEMP_END = TEMP + last.offset + last.size;
@@ -88,6 +88,23 @@ export async function runSelftest(ed: Editor) {
   // 9e. Revert all: the original comes back and the synth holds it
   ed.revertAll(); await wait(1200);
   res.revertAll = ed.changes().length === 0 && ed.verify()?.kind === 'ok';
+  // 9f. Changes tab: a setting's name jumps to it (as app.js goToSetting): a hidden expert tone setting gets its section
+  // opened and focus, a chorus member switches the Effects view, the sound name focuses its field; the matrix tone
+  // switches (app.js: tone columns on the Matrix tab) must be on screen too
+  const jumps: [string, number][] = [['fm.pat.tone[2].toneRandomPitchDepth', 5], ['fm.pat.cho.chorus-delay', 32850], ['fm.pat.tone[1].toneControl2Switch3', 2]];
+  const withChorus = Patch.initial(m); withChorus.changeEffectType('chorus', 1); ed.setPatch(withChorus); // members are listed only while the type is the original's
+  for (const [p, v] of jumps) ed.set(p, v); ed.rename('JUMP TEST'); await wait(100);
+  const landed = async (path: string) => {
+    location.hash = 'changes'; await wait(400);
+    const i = ed.changes().findIndex((c: any) => c.path === path);
+    (document.querySelectorAll('table.changes tbody tr')[i]?.querySelector('button.golink') as HTMLElement | undefined)?.click(); await wait(600);
+    const a = document.activeElement;
+    return path === 'fm.pat.common.patchName' ? !!a?.matches('input.name') : a?.closest('ax-setting')?.getAttribute('data-path') === path;
+  };
+  const j1 = await landed(jumps[0][0]), j2 = await landed(jumps[1][0]), j2v = ed.effectView() === 'chorus', j3 = await landed('fm.pat.common.patchName');
+  res.jumpTo = j1 && j2 && j2v && j3;
+  res.jumpMatrixSwitch = await landed(jumps[2][0]);
+  ed.revertAll(); await wait(1200);
   // 10. guard: every DT1 hit the Temporary Patch or the chosen slot, nothing else
   const slot = userPatchAddress(STORE_SLOT);
   const stray = sent.filter((b) => b[6] === 0x12).map((b) => addrToInt(b.slice(7, 11)))

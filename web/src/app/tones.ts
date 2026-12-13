@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -18,8 +18,10 @@ const TONES = [0, 1, 2, 3];
 // subcolumns; a Shape row of live drawings for the envelopes, filter and LFOs.
 @Component({
   selector: 'ax-tones',
+  host: { '(window:scroll)': 'mark()' },
   imports: [Setting, MatCheckboxModule, MatSlideToggleModule, MatButtonModule, MatTooltipModule],
   template: `
+    @if (!matrix()) {
     <div class="copybar">
       <b>Copy a tone:</b> all settings of
       <select #cf aria-label="Copy from">@for (t of tones; track t) { <option [value]="t">Tone {{ t + 1 }}</option> }</select> → to
@@ -27,10 +29,13 @@ const TONES = [0, 1, 2, 3];
       <button mat-stroked-button (click)="copy(+cf.value, +ct.value)">Copy</button>
       <span class="hint">(its wave, filter, amp, LFOs, … and key/velocity range; the target's ON/OFF stays)</span>
     </div>
+    }
     <div class="tonehead">
+      @if (!matrix()) {
       <nav class="jump" aria-label="Tone sections">
-        @for (s of sections; track s.id) { <button mat-stroked-button (click)="jump(s.id)">{{ s.jump }}</button> }
+        @for (s of sections(); track s.id) { <button mat-stroked-button [class.here]="here() === s.id" (click)="jump(s.id)">{{ s.jump }}</button> }
       </nav>
+      }
       <div class="cols">
         <div class="lab"><b>Edit together</b><span>tick columns; a change in one goes to all ticked</span></div>
         @for (t of tones; track t) {
@@ -42,10 +47,10 @@ const TONES = [0, 1, 2, 3];
         }
       </div>
     </div>
-    @for (s of sections; track s.id) {
+    @for (s of sections(); track s.id) {
       <section class="sec tsec" [id]="'tsec-' + s.id" [attr.data-stage]="s.stage">
         <div class="lab">
-          <h2>{{ s.title }}
+          <h2>{{ s.title }}@if (s.aka) { <span class="aka">{{ s.aka }}</span> }
             @if (s.help) { <button mat-icon-button class="q" [matTooltip]="s.help" matTooltipClass="ax-tip" aria-label="About this section">?</button> }
           </h2>
           @if (s.expert && s.simple) {
@@ -81,7 +86,8 @@ export class Tones {
   readonly ed = inject(Editor);
   private san = inject(DomSanitizer);
   readonly tones = TONES;
-  readonly sections = this.ed.model.panels.find((p: any) => p.tone === 0).sections.filter((s: any) => s.params.length).map((s: any) => {
+  readonly matrix = input(false); // the Matrix tab: only the matrix control switches, as tone columns (app.js)
+  private build = (s: any) => {
     const pair = s.id === 'tone.lfo';
     const rows = s.params.map((path: string) => ({ path, p: this.ed.model.params[path] }))
       .filter(({ path, p }: any) => p && !p.hidden && p.control !== 'text' && !(pair && path.endsWith('[1]')))
@@ -91,11 +97,15 @@ export class Tones {
         label: pair && path.endsWith('[0]') ? labelOf(p).replace(/ 1$/, '') : labelOf(p),
       }));
     return {
-      id: s.id, title: TONE_HEAD[s.id] || s.title, jump: TONE_JUMP[s.id] || s.title, help: s.help, pair, rows,
+      id: s.id, title: TONE_HEAD[s.id] || s.title, aka: TONE_HEAD[s.id] && TONE_HEAD[s.id].toLowerCase() !== s.title.toLowerCase() ? s.title : '', jump: TONE_JUMP[s.id] || s.title, help: s.help, pair, rows,
       stage: STAGE[s.id] ?? null, shape: !!SHAPES[s.id], x: expertState(TONE_HEAD[s.id] || s.title),
       simple: rows.filter((r: any) => r.simple).length, expert: rows.filter((r: any) => !r.simple).length,
     };
-  });
+  };
+  private toneSections = this.ed.model.panels.find((p: any) => p.tone === 0).sections.filter((s: any) => s.params.length).map(this.build);
+  private matrixSections = [this.build({ id: 'matrix.switches', title: 'Matrix control switches per tone', help: 'Which tones each matrix control affects.',
+    params: this.ed.model.panels.find((p: any) => p.id === 'matrix').sections.find((s: any) => s.params[0]?.startsWith('fm.pat.tone[0].')).params })];
+  readonly sections = computed(() => (this.matrix() ? this.matrixSections : this.toneSections));
   at = tonePath;
   sw = (t: number) => `fm.pat.tmt.tmtToneSwitch[${t}]`;
   readonly on = computed(() => TONES.map((t) => !!this.ed.get(this.sw(t))));
@@ -114,5 +124,20 @@ export class Tones {
     if (from === to) { await confirmBox(this.dialog, 'Choose two different tones', 'Pick a source and a different target tone.', 'OK'); return; }
     if (await confirmBox(this.dialog, `Copy Tone ${from + 1} to Tone ${to + 1}?`, `Every setting of Tone ${to + 1} is replaced by Tone ${from + 1}'s. (Ctrl+Z undoes it.)`, 'Copy')) this.ed.copyTone(from, to);
   }
-  jump(id: string) { document.getElementById(`tsec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  // below what sticks at the top: the page header and the tone header with this bar
+  private offset() { return (document.querySelector('header') as HTMLElement).offsetHeight + (document.querySelector('.tonehead') as HTMLElement).offsetHeight + 12; }
+  jump(id: string) { const sec = document.getElementById(`tsec-${id}`); if (sec) scrollTo({ top: scrollY + sec.getBoundingClientRect().top - this.offset(), behavior: 'smooth' }); }
+  // the Jump-to button of the section you're in (app.js markJump); the last sections can't reach the top
+  readonly here = signal('');
+  private frame = 0;
+  mark() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      const y = this.offset() + 2, atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      let cur = '';
+      for (const s of this.sections()) { const el = document.getElementById(`tsec-${s.id}`); if (el && (atBottom || el.getBoundingClientRect().top <= y)) cur = s.id; }
+      this.here.set(cur);
+    });
+  }
 }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, type WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Editor } from './editor.service';
@@ -7,9 +7,12 @@ import { Setting } from './setting';
 // Per-section expert settings, remembered by section title (same localStorage key as app/).
 const KEY = 'axsynth.xopen';
 const openSet = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
+const ALL = new URLSearchParams(location.search).has('expert'); // ?expert: every section open (app.js)
+const states = new Map<string, { open: WritableSignal<boolean>; toggle(): void }>(); // one per key, so a jump from Changes can open it
 export function expertState(title: string) {
-  const s = signal(openSet().has(title));
-  return {
+  if (states.has(title)) return states.get(title)!;
+  const s = signal(ALL || openSet().has(title));
+  const st = {
     open: s,
     toggle() {
       s.set(!s());
@@ -17,6 +20,8 @@ export function expertState(title: string) {
       try { localStorage.setItem(KEY, JSON.stringify([...all])); } catch {}
     },
   };
+  states.set(title, st);
+  return st;
 }
 
 // A titled group of settings (Common, TMT, Matrix, Effects): simple settings always,

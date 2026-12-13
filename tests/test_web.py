@@ -921,7 +921,7 @@ const app = new Function("model", "getPatch", "getView", "display", "signalPath"
 let sys = null;
 const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
 // Editor.route (editor.service.ts): routing() with the Setup switches from the System read
-const ed = { model, version: () => 0, systemValues: () => sys,
+const ed = { model, version: () => 0, systemValues: () => sys, effectView: signal("mfx"),
   route: () => routing(patch, sys && Object.fromEntries(Object.entries(sys).filter(([k]) => k.startsWith("fm.setup.")).map(([k, v]) => [k.split(".").pop(), v]))) };
 Object.defineProperty(ed, "patch", { get: () => patch });
 const es = read("web/src/app/effects.ts"), consts = es.slice(es.indexOf("const VIEW"), es.indexOf("// Effects tab"));
