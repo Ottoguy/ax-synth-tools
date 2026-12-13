@@ -697,5 +697,81 @@ class WebCodec(unittest.TestCase):
         self.assertEqual(self.out["wave"], [2, 1, 23])
 
 
+# Sweep of the Tones tab "Shape" drawings (app.js envShape/filterShape/lfoShape, user 2026-12-13): the
+# functions are cut out of app.js between "const pathD" and "// Column headers" and run on a fake patch.
+SHAPE_SWEEP = r"""
+const [app, modelFile] = process.argv.slice(2);
+const fs = await import("fs");
+const src = fs.readFileSync(app, "utf8"), model = JSON.parse(fs.readFileSync(modelFile, "utf8"));
+const vals = {}, patch = { get: (p) => (p in vals ? vals[p] : model.params[p].default) };
+const f = new Function("model", "patch", src.slice(src.indexOf("const pathD"), src.indexOf("// Column headers")) +
+  "; return { envShape, filterShape, lfoShape };")(model, patch);
+const T = (n) => `fm.pat.tone[0].${n}`, out = { bad: [], svgs: {} };
+const check = (what, svg) => {
+  out.svgs[what] = svg;
+  const [, w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+  if (/NaN|undefined|Infinity/.test(svg)) out.bad.push(`${what}: NaN/undefined`);
+  for (const d of svg.matchAll(/ d="([^"]+)"/g)) for (const [, x, y] of d[1].matchAll(/[ML]([-\d.]+) ([-\d.]+)/g))
+    if (x < 0 || x > w || y < 0 || y > h) { out.bad.push(`${what}: point ${x},${y} outside 0 0 ${w} ${h}`); break; }
+};
+for (const pre of ["pitchEnv", "tvfEnv", "tvaEnv"]) for (const end of [0, 1]) {
+  for (const n of ["Level0", "Level1", "Level2", "Level3", "Level4", "Time1", "Time2", "Time3", "Time4"])
+    if (model.params[T(pre + n)]) vals[T(pre + n)] = model.params[T(pre + n)].range[end];
+  check(`${pre}/${end}`, f.envShape(0, pre, pre === "pitchEnv"));
+}
+const types = model.params[T("tvfFilterType")].enum;
+for (let ty = 0; ty < types.length; ty++) for (const c of [0, 64, 127]) for (const r of [0, 127]) {
+  Object.assign(vals, { [T("tvfFilterType")]: ty, [T("tvfCutoffFrequency")]: c, [T("tvfResonance")]: r });
+  check(`${types[ty]}/${c}/${r}`, f.filterShape(0));
+}
+const waves = model.params[T("lfoWaveForm[0]")].enum;
+for (let w = 0; w < waves.length; w++) for (const st of [0, 1]) for (const lo of [28, 100]) {
+  vals[T("lfoWaveForm[0]")] = w; vals[T("lfoStepType")] = st; vals[T("lfoKeyTrigger[0]")] = 1; // BEND-UP/DW draw flat without KEY TRIGGER
+  for (let k = 1; k <= 16; k++) vals[T(`lfoStep${k}`)] = k % 2 ? lo : 128 - lo;
+  check(`${waves[w]}/${st}/${lo}`, f.lfoShape(0, 0));
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class WebShapes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run([NODE, "--input-type=module", "-", str(ROOT / "app/app.js"), str(ROOT / "app/model.json")],
+                             input=SHAPE_SWEEP, capture_output=True, text=True)
+        if run.returncode:
+            raise RuntimeError(run.stderr)
+        cls.out = json.loads(run.stdout)
+
+    def test_every_waveform_filter_type_and_range_end_draws_inside_its_box(self):
+        """Envelopes at both range ends of every level/time (TVA has no Level0/Level4),
+        all 7 filter types (model enum) at cutoff 0/64/127 x resonance 0/127, all 13 LFO
+        waveforms x both STEP TYPEs x extreme steps (28/100 = -36/+36, EM p.39): no NaN,
+        every point inside the viewBox."""
+        self.assertEqual(self.out["bad"], [])
+        self.assertEqual(len(self.out["svgs"]), 3 * 2 + 7 * 6 + 13 * 4)  # every case ran
+
+    def test_lpf2_and_lpf3_ignore_resonance(self):
+        """'With LPF2/LPF3 the RES setting is ignored' (knowledge/patch.toml tone.filter_type, EM p.22):
+        their drawing doesn't change with resonance; LPF/BPF/HPF/PKG do."""
+        svg = self.out["svgs"]
+        for ty in ["LPF", "BPF", "HPF", "PKG"]:
+            self.assertNotEqual(svg[f"{ty}/64/0"], svg[f"{ty}/64/127"], ty)
+        for ty in ["LPF2", "LPF3"]:
+            self.assertEqual(svg[f"{ty}/64/0"], svg[f"{ty}/64/127"], ty)
+
+    def test_every_lfo_waveform_has_its_own_drawing(self):
+        """All 13 WAVEFORM values (KB tone.lfo_waveform, EM p.20) draw differently, so none
+        falls back to the sine silently; STEP TYPE changes only the STEP drawing (EM p.39:
+        TYPE1 stair-step, TYPE2 linear)."""
+        svg = self.out["svgs"]
+        waves = MODEL["params"]["fm.pat.tone[0].lfoWaveForm[0]"]["enum"]
+        paths = {w: re.findall(r' d="([^"]+)"', svg[f"{w}/0/28"])[0] for w in waves}
+        self.assertEqual(len(set(paths.values())), 13)
+        for w in waves:
+            (self.assertNotEqual if w == "STEP" else self.assertEqual)(svg[f"{w}/0/28"], svg[f"{w}/1/28"], w)
+
+
 if __name__ == "__main__":
     unittest.main()

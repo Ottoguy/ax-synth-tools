@@ -158,8 +158,11 @@ The direction is the user-chosen "Live specimen" (variable-font-specimen challen
 
 A near-monochrome print palette with one hot foundry orange that means "live".
 
+### Stage colours (user 2026-12-13)
+One hue per stage of the signal path, so a colour always names a part of the sound: **Pitch** #3451c7 (wave and pitch, tone delay, pitch envelope, bend, portamento), **Filter** #23803f, **Amp** #6d43c9, **LFO** #0a7f93 (LFOs, step LFO), **Effects** #b02a7d (outputs and sends, the Effects tab). Dark theme: #8299ff, #5fca7e, #b493ff, #45c8d8, #f074c2. A section with a stage (`data-stage`, app.js `STAGE`) gets a 3 px rule and a 96 px wash in its hue, a hue square before its heading, its hue in slider fills and thumbs, a hue dot on its Jump-to button (filled in the hue when current) and, on the Tones tab, a **Shape** row: schematic live drawings of each tone's envelope (times in proportion to their values, dashed line = key released), filter response (textbook 2-pole curve for the type, cutoff and resonance) and LFO waveforms (the step pattern for STEP). The header's top edge carries all five as one gradient. Sections without a stage (Play, Voices, offsets, Matrix, TMT, Controllers, control switches) fill their sliders in ink (user 2026-12-13), so orange never marks a slider. Orange still means changed: the changed border and label stay orange everywhere. Never use a stage hue for decoration away from its stage.
+
 ### Primary
-- **Foundry Orange** (#ff4f00): the live state. Slider fill and thumb, the readout's axis, the changed-setting border, the active tab underline, and the primary actions (Connect, Send whole sound + check, dialog OK). Ink text sits on it (about 6:1). Never used as text on paper.
+- **Foundry Orange** (#ff4f00): the live state. The readout's axis, the changed-setting border, the active tab underline, and the primary actions (Connect, Send whole sound + check, dialog OK). Ink text sits on it (about 6:1). Never used as text on paper.
 - **Orange Ink** (#b03600): the orange when it has to be text: a changed setting's label, the "Now" column in Changes, routing warnings, the reset glyph, the warning triangle on a tab, the busy verify line, the text caret.
 
 ### Neutral

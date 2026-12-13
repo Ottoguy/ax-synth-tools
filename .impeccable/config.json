@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-08T14:19:17.240Z",
         "reason": "Claude design call 2026-12-08, sizes updated 2026-12-11: the h1 is the app name in the compact toolbar (chrome, 20px); the editor's content headings carry the scale (section h2 20 / body 14); the 15/17px sizes the static scan measures are the Help page inside <template id=helptext>, where weight separates the levels"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app/style.css"
+        ],
+        "createdAt": "2026-12-13T12:23:27.852Z",
+        "reason": "Claude triage: L532 is the 4px stage gradient along the full top edge of the square sticky header, not a bar down one side of a rounded box"
       }
     ]
   }

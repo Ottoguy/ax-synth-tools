@@ -13,6 +13,8 @@
   --accent: #ff4f00;      /* live state: fills, thumbs, marks (never as text on paper) */
   --accent-ink: #b03600;  /* orange as text: 6:1 on paper */
   --ok-ink: #1f6b3a; --bad-ink: #a32a1f;
+  /* signal-path stages (user 2026-12-13): one hue each, white text passes 4.5:1 on all */
+  --st-pitch: #3451c7; --st-filter: #23803f; --st-amp: #6d43c9; --st-lfo: #0a7f93; --st-fx: #b02a7d; --on-hue: #ffffff;
   --flow: #0d0d0d; --idle: #a9a8a2;   /* diagram arrows */
   --on-ink: #ffffff;    /* text on ink fills (status, segments, table head) */
   --on-accent: #0d0d0d; /* text on orange fills, in both themes */
@@ -70,13 +72,13 @@ label.file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor
 /* sliders: a hairline axis filled in orange up to the value (--p set by app.js), an orange dot ringed in ink */
 /* the orange runs from --lo (the axis' zero: left end, or the middle for bipolar settings) to --p */
 input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; border: none; padding: 0; min-height: 22px; --p: 50%;
-  --lo: 0%; --fill: linear-gradient(90deg, var(--edge) var(--lo), var(--accent) var(--lo), var(--accent) var(--p), var(--edge) var(--p)); }
+  --lo: 0%; --fill: linear-gradient(90deg, var(--edge) var(--lo), var(--hue, var(--ink)) var(--lo), var(--hue, var(--ink)) var(--p), var(--edge) var(--p)); }
 input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--fill); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%;
-  background: var(--accent); border: 1.5px solid var(--ink); transition: transform var(--ease); }
+  background: var(--hue, var(--ink)); border: 1.5px solid var(--ink); transition: transform var(--ease); }
 input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
 input[type=range]::-moz-range-track { height: 2px; background: var(--fill); }
-input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--hue, var(--ink)); border: 1.5px solid var(--ink); }
 
 /* ---------------------------------------------------------------- header: 2 rows */
 header { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--ink); padding: 10px 20px 0; }
@@ -507,3 +509,41 @@ button.themebtn::before { content: ""; width: 15px; height: 15px; background: cu
   --icon-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E");
   --icon-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E");
 }
+
+/* ---------------------------------------------------------------- stage colours (user 2026-12-13)
+   Each section of the signal path carries one hue: heading mark, a wash under the heading, the
+   section rule, slider fills, its Jump-to button and the Effects diagram. Orange stays "changed". */
+[data-stage="pitch"] { --hue: var(--st-pitch); }
+[data-stage="filter"] { --hue: var(--st-filter); }
+[data-stage="amp"] { --hue: var(--st-amp); }
+[data-stage="lfo"] { --hue: var(--st-lfo); }
+[data-stage="fx"] { --hue: var(--st-fx); }
+section.sec[data-stage] { --wash: linear-gradient(180deg, color-mix(in srgb, var(--hue) 6%, transparent), transparent 64px);
+  border-top: 3px solid var(--hue); background-image: var(--wash); }
+section.sec[data-stage]:has(> .tonegrid) { background-image: var(--wash), var(--bands); }
+section.sec.routingbox { background-image: none; } /* the diagram carries the effects hue itself */
+@media (max-width: 1100px) { .tonejump { flex-wrap: nowrap; overflow-x: auto; } .tonejump button { flex: none; } }
+section.sec[data-stage] > h2::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 3px;
+  background: var(--hue); vertical-align: .08em; }
+.tonejump button[data-stage] { border-color: color-mix(in srgb, var(--hue) 45%, var(--rule)); }
+.tonejump button[data-stage]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); margin-right: 6px; vertical-align: .1em; }
+.tonejump button[data-stage]:hover { border-color: var(--hue); }
+.tonejump button.here[data-stage] { background: var(--hue); border-color: var(--hue); color: var(--on-hue); }
+.tonejump button.here[data-stage]::before { background: var(--on-hue); }
+/* the header carries the whole path once: pitch → filter → amp → LFO → effects */
+header::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
+  background: linear-gradient(90deg, var(--st-pitch), var(--st-filter) 25%, var(--st-amp) 50%, var(--st-lfo) 75%, var(--st-fx)); }
+header { background: linear-gradient(180deg, color-mix(in srgb, var(--st-amp) 5%, var(--paper)), var(--paper) 70%); }
+/* Effects diagram: the three effect units in the effects hue */
+.diagram .node.on:is([data-go="mfx"], [data-go="chorus"], [data-go="reverb"]) rect { stroke: var(--st-fx); fill: color-mix(in srgb, var(--st-fx) 7%, var(--white)); }
+/* live drawings (Shape rows on the Tones tab) */
+.shape { padding: 4px 6px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--white); min-width: 0; }
+.shape.pair { padding: 4px; }
+.shape svg { display: block; width: 100%; height: 46px; overflow: visible; }
+.shape.pair svg { height: 40px; }
+.shape .line { fill: none; stroke: var(--hue); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.shape .area { fill: color-mix(in srgb, var(--hue) 16%, transparent); stroke: none; }
+.shape .axis { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.shape .keyoff { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+:is(body.off0 .shape.col0, body.off1 .shape.col1, body.off2 .shape.col2, body.off3 .shape.col3) { opacity: .45; }
+:root[data-theme="dark"] { --st-pitch: #8299ff; --st-filter: #5fca7e; --st-amp: #b493ff; --st-lfo: #45c8d8; --st-fx: #f074c2; --on-hue: #121211; }

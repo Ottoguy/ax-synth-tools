@@ -612,6 +612,7 @@ function renderPanels() {
       if (!s.params.length) continue;
       if (pan.id === "matrix" && s.params[0].startsWith("fm.pat.tone[")) continue; // shown as tone columns below
       const sec = section(s.title, s.help, "grid", s.more);
+      if (stageOf(s.id)) sec.dataset.stage = stageOf(s.id);
       const grid = sec.querySelector(".grid");
       if (s.id === "common.play") grid.classList.add("play");
       if (s.id === "common.voices") grid.classList.add("even"); // equal rows: value explanations go to the tooltip
@@ -679,6 +680,12 @@ const TONE_JUMP = { "tone.wg": "Wave & pitch", "tone.delay": "Delay", "tone.pitc
   "tone.tvf_env": "Filter env", "tone.tva": "Amp", "tone.tva_env": "Amp env", "tone.output": "Outputs", "tone.lfo": "LFOs",
   "tone.step_lfo": "Step LFO", "tone.control_sw": "Control" };
 
+// Signal-path stage of a section (user 2026-12-13, "colour by stage"): style.css gives each stage its hue.
+const STAGE = { "tone.wg": "pitch", "tone.delay": "pitch", "tone.pitch_env": "pitch", "common.bend": "pitch", "common.portamento": "pitch",
+  "tone.tvf": "filter", "tone.tvf_env": "filter", "tone.tva": "amp", "tone.tva_env": "amp",
+  "tone.lfo": "lfo", "tone.step_lfo": "lfo", "tone.output": "fx" };
+const stageOf = (id) => STAGE[id] || (id.startsWith("fx.") ? "fx" : null);
+
 function renderTones(div) {
   const head = columnHeader();
   const jump = document.createElement("nav");
@@ -692,10 +699,13 @@ function renderTones(div) {
     const sec = toneTable(TONE_HEAD[s.id] || s.title, s.help, s.params, s.id === "tone.lfo" ? "LFO" : null);
     if (TONE_HEAD[s.id] && TONE_HEAD[s.id].toLowerCase() !== s.title.toLowerCase()) sec.querySelector("h2").append(" ", Object.assign(document.createElement("span"), { className: "aka", textContent: s.title }));
     sec.id = `tsec-${s.id}`;
+    if (stageOf(s.id)) sec.dataset.stage = stageOf(s.id);
+    if (SHAPES[s.id]) shapeRow(sec, s.id);
     div.append(sec);
     const b = document.createElement("button");
     b.textContent = TONE_JUMP[s.id] || s.title.split(/[:(]/)[0].trim();
     b.dataset.sec = sec.id;
+    if (sec.dataset.stage) b.dataset.stage = sec.dataset.stage;
     b.onclick = () => scrollTo({ top: scrollY + sec.getBoundingClientRect().top - jumpOffset(), behavior: "smooth" });
     jump.append(b);
   }
@@ -759,6 +769,97 @@ function toneTable(title, help, tone0Paths, pair = null) {
     grid.append(row);
   }
   return sec;
+}
+
+// Small live drawings per tone (user 2026-12-13): schematic shapes, redrawn through the controls map like any control.
+const SHAPES = {
+  "tone.pitch_env": (t) => envShape(t, "pitchEnv", (patch.get(`fm.pat.tone[${t}].pitchEnvDepth`) - 64) / 12), // depth −12…+12
+  "tone.tvf_env": (t) => envShape(t, "tvfEnv", (patch.get(`fm.pat.tone[${t}].tvfEnvDepth`) - 64) / 63),        // depth −63…+63
+  "tone.tva_env": (t) => envShape(t, "tvaEnv"),
+  "tone.tvf": (t) => filterShape(t),
+  "tone.lfo": (t) => [0, 1].map((i) => lfoShape(t, i)).join(""),
+};
+function shapeRow(sec, id) {
+  const deps = TONE_PANELS[0].sections.filter((x) => x.id === id || (id === "tone.lfo" && x.id === "tone.step_lfo")).flatMap((x) => x.params); // STEP draws the step pattern
+  const grid = sec.querySelector(".tonegrid");
+  const row = Object.assign(document.createElement("div"), { className: "trow simple shaperow" });
+  row.append(Object.assign(document.createElement("div"), { className: "rowlabel", textContent: "Shape" }));
+  for (let t = 0; t < 4; t++) {
+    const cell = Object.assign(document.createElement("div"), { className: `shape cell col${t}${id === "tone.lfo" ? " pair" : ""}` });
+    const c = { update: () => { cell.innerHTML = SHAPES[id](t); } };
+    for (const p of deps) addControl(tonePath(p, t), c);
+    c.update();
+    row.append(cell);
+  }
+  const head = grid.querySelector(".pairhead");
+  if (head) head.after(row); else grid.prepend(row);
+}
+const pathD = (pts) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+const shapeSvg = (w, h, label, body) =>
+  `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${label}"><title>${label}</title>${body}</svg>`;
+// Envelope: levels scaled by the depth (null for the amp envelope, which has none), each time drawn in
+// proportion to its value (not in seconds), stretched up to 2× to fill the box; dashed line = key released.
+function envShape(t, pre, depth = null) {
+  const v = (n, d) => { const p = `fm.pat.tone[${t}].${pre}${n}`; return model.params[p] ? patch.get(p) : d; };
+  const bipolar = pre === "pitchEnv", zero = bipolar ? 64 : 0, k = depth ?? 1; // pitch levels: 64 = no change
+  const base = bipolar ? 22 : k < 0 ? 4 : 40; // a negative filter depth hangs from the top
+  const y = (L) => (bipolar ? 22 - ((L - 64) / 63) * 18 * k : base - (L / 127) * 36 * k);
+  const total = [1, 2, 3, 4].reduce((a, i) => a + 4 + (v(`Time${i}`, 0) / 127) * 46, 28), sx = 240 / Math.max(total, 120);
+  const pts = [[0, y(v("Level0", zero))]];
+  let x = 0, off = 0;
+  for (let i = 1; i <= 4; i++) {
+    if (i === 4) { x += 28 * sx; off = x; pts.push([x, pts.at(-1)[1]]); } // sustain, held while the key is down
+    x += (4 + (v(`Time${i}`, 0) / 127) * 46) * sx;
+    pts.push([x, y(v(`Level${i}`, zero))]);
+  }
+  const line = pathD(pts);
+  return shapeSvg(240, 44, `Tone ${t + 1} envelope shape${depth === null ? "" : ", scaled by its depth"} (times drawn in proportion to their values; dashed line = key released)`,
+    (bipolar ? `<line class="axis" x1="0" x2="240" y1="22" y2="22"/>` : "") +
+    `<path class="area" d="${line}L${x.toFixed(1)} ${y(zero)}L0 ${y(zero)}Z"/><path class="line" d="${line}"/>` +
+    `<line class="keyoff" x1="${off}" x2="${off}" y1="2" y2="42"/>`);
+}
+// Filter: a textbook 2-pole response for the type at this cutoff and resonance (LPF2/LPF3 ignore resonance, KB tone.filter_type).
+function filterShape(t) {
+  const g = (n) => patch.get(`fm.pat.tone[${t}].${n}`);
+  const type = model.params[`fm.pat.tone[${t}].tvfFilterType`].enum[g("tvfFilterType")];
+  const fc = g("tvfCutoffFrequency") / 127, q = /LPF[23]/.test(type) ? 0.71 : 0.71 + (g("tvfResonance") / 127) * 7;
+  const gain = { OFF: () => 1, HPF: (r, den) => (r * r) / den, BPF: (r, den) => r / q / den, PKG: (r, den) => 1 + (2 * r) / q / den }[type]
+    || ((r, den) => 1 / den); // LPF, LPF2, LPF3
+  const pts = [];
+  for (let i = 0; i <= 80; i++) {
+    const r = 2 ** ((i / 80 - fc) * 9), m = gain(r, Math.hypot(1 - r * r, r / q));
+    const db = Math.max(-36, Math.min(18, 20 * Math.log10(m)));
+    pts.push([i * 3, 4 + ((18 - db) / 54) * 36]);
+  }
+  const line = pathD(pts), cx = (fc * 240).toFixed(1);
+  return shapeSvg(240, 44, `Tone ${t + 1} filter: ${type} (low frequencies left, high right)`,
+    `<line class="axis" x1="0" x2="240" y1="16" y2="16"/>` + (type === "OFF" ? "" : `<line class="keyoff" x1="${cx}" x2="${cx}" y1="2" y2="42"/>`) +
+    `<path class="area" d="${line}L240 44L0 44Z"/><path class="line" d="${line}"/>`);
+}
+// LFO: three cycles of the waveform (KB tone.lfo_waveform); STEP draws this tone's step pattern.
+// Schematic [I]: RND, S&H, CHS, VSIN, BEND and TRP are drawn from the manual's one-line descriptions, not measured.
+const RND = [0.2, -0.7, 0.9, -0.1, 0.55, -0.9, 0.35, -0.4, 0.75, -0.25, 0.05, -0.6, 0.95];
+const LFO_WAVE = {
+  SIN: (p) => Math.sin(2 * Math.PI * p), TRI: (p) => 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5),
+  "SAW-UP": (p) => 2 * (p % 1) - 1, "SAW-DW": (p) => 1 - 2 * (p % 1), SQR: (p) => (p % 1 < 0.5 ? 1 : -1),
+  RND: (p) => { const i = Math.floor(p * 3), f = p * 3 - i; return RND[i] + (RND[i + 1] - RND[i]) * (1 - Math.cos(Math.PI * f)) / 2; },
+  "BEND-UP": (p) => (p < 1 ? -Math.cos(Math.PI * p) : 1), "BEND-DW": (p) => (p < 1 ? Math.cos(Math.PI * p) : -1),
+  TRP: (p) => Math.max(-1, Math.min(1, 2 * (1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5)))),
+  "S&H": (p) => RND[Math.floor(p) % RND.length], // one new value per cycle
+  CHS: (p) => 0.6 * Math.sin(2 * Math.PI * 1.3 * p) + 0.4 * Math.sin(2 * Math.PI * 3.7 * p + 1),
+  VSIN: (p) => Math.sin(2 * Math.PI * p) * (0.45 + 0.55 * Math.abs(RND[Math.floor(p) + 2])),
+};
+function lfoShape(t, i) {
+  const g = (n) => patch.get(`fm.pat.tone[${t}].${n}`);
+  const name = model.params[`fm.pat.tone[${t}].lfoWaveForm[${i}]`].enum[g(`lfoWaveForm[${i}]`)];
+  const steps = name === "STEP" && Array.from({ length: 16 }, (_, k) => (g(`lfoStep${k + 1}`) - 64) / 36);
+  const linear = g("lfoStepType") === 1; // TYPE2: steps joined linearly
+  const f = steps
+    ? (p) => { const u = (p % 1) * 16, k = Math.floor(u); return linear ? steps[k] + (steps[(k + 1) % 16] - steps[k]) * (u - k) : steps[k]; }
+    : /^BEND/.test(name) && !g(`lfoKeyTrigger[${i}]`) ? () => 0 // BEND needs KEY TRIGGER ON, else no effect (KB tone.lfo_waveform)
+    : LFO_WAVE[name] || LFO_WAVE.SIN;
+  const pts = Array.from({ length: 241 }, (_, k) => [k / 2, 20 - Math.max(-1, Math.min(1, f((k / 240) * 3))) * 15]);
+  return shapeSvg(120, 40, `Tone ${t + 1} LFO ${i + 1} waveform: ${name}`, `<line class="axis" x1="0" x2="120" y1="20" y2="20"/><path class="line" d="${pathD(pts)}"/>`);
 }
 
 // Column headers with "edit together" selection (shared by every tone table).
@@ -832,6 +933,7 @@ function setLinked(t, on) {
 function effectsIntro() {
   const box = document.createElement("section");
   box.className = "sec routingbox";
+  box.dataset.stage = "fx";
   box.innerHTML = `<h2>Signal path</h2>
     <p class="help">Click a box to show its settings below (a tone box opens the Tones tab); click an <u>underlined value</u> to change it right here.</p>
     <div id="diagram"></div>
@@ -1047,6 +1149,7 @@ function renderEffects() {
     const unit = { mfx: "MFX", chorus: "CHORUS/DELAY", reverb: "REVERB" }[kind];
     const sec = section(`${unit} ${n}: ${t.name}${t.category ? ` (${t.category})` : ""}`, t.description);
     sec.dataset.key = `effect:${kind}`; // one state per unit, kept across type changes
+    sec.dataset.stage = "fx";
     const grid = sec.querySelector(".grid");
     for (const path of t.params) {
       const c = makeControl(path);
@@ -1641,7 +1744,7 @@ async function revertAll(ask = true) {
 function refresh() {
   renderControllers();
   $("name").value = patch.name();
-  for (const list of controls.values()) for (const c of list) c.update();
+  for (const c of new Set([...controls.values()].flat())) c.update(); // once each: a Shape drawing is listed under every setting it draws
   updateStatus();
 }
 
