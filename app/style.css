@@ -533,7 +533,6 @@ section.sec[data-stage] > h2::before { content: ""; display: inline-block; width
 /* the header carries the whole path once: pitch → filter → amp → LFO → effects */
 header::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
   background: linear-gradient(90deg, var(--st-pitch), var(--st-filter) 25%, var(--st-amp) 50%, var(--st-lfo) 75%, var(--st-fx)); }
-header { background: linear-gradient(180deg, color-mix(in srgb, var(--st-amp) 5%, var(--paper)), var(--paper) 70%); }
 /* Effects diagram: the three effect units in the effects hue */
 .diagram .node.on:is([data-go="mfx"], [data-go="chorus"], [data-go="reverb"]) rect { stroke: var(--st-fx); fill: color-mix(in srgb, var(--st-fx) 7%, var(--white)); }
 /* live drawings (Shape rows on the Tones tab) */
@@ -547,3 +546,21 @@ header { background: linear-gradient(180deg, color-mix(in srgb, var(--st-amp) 5%
 .shape .keyoff { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 :is(body.off0 .shape.col0, body.off1 .shape.col1, body.off2 .shape.col2, body.off3 .shape.col3) { opacity: .45; }
 :root[data-theme="dark"] { --st-pitch: #8299ff; --st-filter: #5fca7e; --st-amp: #b493ff; --st-lfo: #45c8d8; --st-fx: #f074c2; --on-hue: #121211; }
+
+/* header bands (user 2026-12-13): row 1 (the editor, connection, the sound) is a dark instrument panel in
+   both themes, with its own scoped tokens; row 2 (tabs and sending) a strip tinted through the stage hues */
+header { padding: 0; }
+header > .bar { margin: 0; padding: 14px 20px 10px; color: var(--ink); color-scheme: dark;
+  background: linear-gradient(100deg, #15142a, #252244 55%, #1b2a40);
+  --paper: #15142a; --white: #2b2946; --tint: #211f3a; --rule: #403d61; --edge: #8a86ad; --ink: #eeedf7; --muted: #b0adca;
+  --on-ink: #15142a; --accent-ink: #ff8a52;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eeedf7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+header > .bar h1 { font-weight: 800; letter-spacing: -.015em; }
+header > .bar button:disabled { background: transparent; color: var(--edge); border-color: var(--rule); }
+header > .tabrow { padding: 8px 20px 0; border-top: 1px solid rgba(0, 0, 0, .25);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--st-pitch) 10%, var(--paper)), color-mix(in srgb, var(--st-amp) 9%, var(--paper)) 50%, color-mix(in srgb, var(--st-fx) 10%, var(--paper))); }
+/* the current tab is a paper tab that opens into the page below */
+header nav button.active { background: var(--paper); }
+header nav button.tab-expert { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+header nav button.tab-expert.active { background: var(--tint); }
+header .livebox { background: color-mix(in srgb, var(--paper) 70%, transparent); }
