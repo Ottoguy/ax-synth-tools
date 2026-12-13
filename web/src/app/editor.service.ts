@@ -23,13 +23,14 @@ export class Editor {
   readonly activity = signal({ out: false, in: false });
   private ledTimers: any = {};
   // the live readout: the setting being dragged, big (fades 1.2 s after the last move)
-  // any routing warning (app.js updateStatus): marks the Effects tab
-  readonly routeWarn = computed(() => {
+  // routing() as in app.js (Effects tab warnings, the tab's ⚠); the Setup effect switches come from the System read (if any)
+  readonly route = computed(() => {
     this.version();
     const sv = this.systemValues(), setup: any = sv ? {} : null;
     if (sv) for (const [k, v] of Object.entries(sv)) if (k.startsWith('fm.setup.')) setup[k.split('.').pop()!] = v;
-    return (routing(this.patch, setup) as any[]).some((x) => x.level === 'warn');
+    return routing(this.patch, setup) as any[];
   });
+  readonly routeWarn = computed(() => this.route().some((x) => x.level === 'warn'));
   readonly readout = signal<{ label: string; text: string; frac: number; show: boolean; top: number | null } | null>(null);
   private readoutTimer: any;
   showReadout(path: string, value: number, control?: Element, frac?: number) {
@@ -191,7 +192,7 @@ export class Editor {
       this.last.set(`Copied Tone ${from + 1} to Tone ${to + 1}${this.sentNote()}`);
     } catch (e) { this.fail(e); }
   }
-  unsaved() { return this.patch.diff(this.original).length; }
+  unsaved() { return this.changes().length; }
   revertAll() {
     this.remember(null);
     this.patch = this.original.clone();
@@ -200,12 +201,14 @@ export class Editor {
   }
   newPatch() { this.setPatch(Patch.initial(this.model)); if (this.connected()) this.sendWhole(); }
   rename(name: string) {
+    if (name.trimEnd() === this.patch.name()) return;
     try {
       const undo = this.patch.clone();
       this.transmit(this.patch.set('fm.pat.common.patchName', name)); // throws on non-ASCII: nothing changed then
       this.undoStack.push(undo); this.redoStack.length = 0; this.history();
+      this.lastStep = { key: 'name', t: performance.now() }; // a later drag starts its own undo step
+      this.bump();
     } catch (e) { this.fail(e); }
-    this.bump(); // also puts the field back to the stored name after a refused one
   }
   private everConnected = false;
   private a8eTemplate: Uint8Array | null = null; // the last opened .a8e keeps its Setup/System on save
@@ -213,7 +216,10 @@ export class Editor {
   saveA8e(): Blob { return new Blob([this.patch.toA8e(this.a8eTemplate)], { type: 'application/octet-stream' }); }
 
   // ---- synth
+  private connecting = false;
   async connect() {
+    if (this.connecting) return; // a double click: one identity exchange and read
+    this.connecting = true;
     try {
       this.status.set({ text: 'connecting…', kind: 'off' });
       const reply = await this.synth.connect(this.model.identityReply);
@@ -222,9 +228,9 @@ export class Editor {
       this.log(`Identity Reply ${hex(reply)}`);
       // a reconnect keeps unsaved edits (Read or Send whole sound decide what the synth gets)
       if (this.everConnected && this.unsaved()) this.status.set({ text: 'Reconnected: your edits are kept. Send whole sound to put them on the synth.', kind: 'on' });
-      else if (!(await this.read())) return; // a failed first read: the next Connect reads again
+      else if (!(await this.read())) return; // a failed first read: Read tries again
       this.everConnected = true;
-    } catch (e) { this.fail(e); }
+    } catch (e) { this.fail(e); } finally { this.connecting = false; }
   }
   private async readBlocks(base: number) {
     const blocks: any = {};
@@ -235,7 +241,7 @@ export class Editor {
   // System / Setup (read-only): what the D-Beam sends, the Setup effect switches
   readonly system = signal<{ label: string; text: string }[]>([]);
   readonly systemValues = signal<Record<string, number> | null>(null);
-  private async readSystem() {
+  private async readSystem() { // reads first, sets nothing until every area arrived
     const areas: any = {}, values: Record<string, number> = {}, rows = [];
     for (const a of this.model.readonly.areas) areas[a.name] = await this.synth.request(addrToInt(a.address.split(' ').map((x: string) => parseInt(x, 16))), a.size);
     for (const p of this.model.readonly.params) {
@@ -248,9 +254,10 @@ export class Editor {
   }
   async read(): Promise<boolean> {
     try {
-      this.setPatch(await this.readBlocks(this.model.meta.temporaryPatch));
+      const p = await this.readBlocks(this.model.meta.temporaryPatch);
+      await this.readSystem(); // both read before anything changes (app.js)
+      this.setPatch(p);
       this.log(`read Temporary Patch "${this.patch.name()}"`);
-      await this.readSystem();
       return true;
     } catch (e) { this.fail(e); return false; }
   }

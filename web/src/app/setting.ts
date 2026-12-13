@@ -4,7 +4,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { Editor } from './editor.service';
-import { choiceList, pickerGroups, isSelect, labelOf, centre, effectKindOf, parseTyped, axisFrac } from './core';
+import { choiceList, isAssign, pickerGroups, isSelect, labelOf, centre, effectKindOf, parseTyped, axisFrac } from './core';
 import { MatDialog } from '@angular/material/dialog';
 import { confirmBox } from './dialogs';
 import { openHelp } from './help';
@@ -35,7 +35,7 @@ import { openHelp } from './help';
     } @else {
       <mat-slider [min]="p().range[0]" [max]="p().range[1]" step="1" [class.bipolar]="mid() !== null" [style.--mid.%]="midPct()" [style.--val.%]="valPct()">
         <input matSliderThumb [value]="value()" (input)="drag($event)" [attr.aria-label]="label()"
-               (dblclick)="setv(p().default)" (wheel)="wheel($event)" (pointerdown)="fine($event)" />
+               (dblclick)="setv(p().default)" (wheel)="wheel($event)" />
       </mat-slider>
       @if (typing()) {
         <input class="typein" #box [value]="shown()" spellcheck="false" [attr.aria-label]="'Type a value for ' + label()"
@@ -45,10 +45,11 @@ import { openHelp } from './help';
                 [title]="typeTip()" (click)="typing.set(true)" (keydown.enter)="typing.set(true)" (keydown.space)="$event.preventDefault(); typing.set(true)">{{ shown() }}</output>
       }
     }
-    <button mat-icon-button class="reset" [class.hide]="!changed()" (click)="ed.reset(path())" [attr.aria-label]="'Reset ' + label()"
-            matTooltip="Back to the value before your change">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></svg>
-    </button>`,
+    @if (changed()) {
+      <button mat-icon-button class="reset" (click)="ed.reset(path())" [attr.aria-label]="'Reset ' + label()" matTooltip="Back to the value before your change">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></svg>
+      </button>
+    } @else { <span class="reset"></span> }`,
 })
 export class Setting {
   readonly ed = inject(Editor);
@@ -68,7 +69,8 @@ export class Setting {
   readonly midPct = computed(() => { const m = this.mid(), [lo, hi] = this.p().range; return m === null ? 0 : ((m - lo) / (hi - lo)) * 100; });
   // numerals' weight follows the value (the current design's signature, kept)
   readonly weight = computed(() => String(Math.round(370 + 430 * axisFrac(this.p(), this.value())))); // 370 floor: a 0 must not look disabled
-  readonly choices = computed(() => (this.ed.version(), this.list()?.() ?? choiceList(this.ed.model, this.ed.patch, this.path())));
+  // only the MFX assign lists (and Controllers' target lists) depend on the patch; the rest are fixed
+  readonly choices = computed(() => { if (this.list() || isAssign(this.path())) this.ed.version(); return this.list()?.() ?? choiceList(this.ed.model, this.ed.patch, this.path()); });
   readonly plain = computed(() => this.choices().filter((o: any) => !o[2]));
   readonly extra = computed(() => { const g = this.choices().filter((o: any) => o[2]); return g.length ? [{ name: g[0][2], items: g }] : []; });
   readonly groups = computed(() => {
@@ -109,8 +111,11 @@ export class Setting {
     e.preventDefault();
     this.setv(this.value() + Math.sign(-(e.deltaY || e.deltaX)) * (e.shiftKey ? 10 : 1)); // Shift+wheel arrives as deltaX
   }
+  private host = inject(ElementRef);
+  // capture phase on the host: Material's slider must never see a Shift press, or its thumb stops following [value]
+  private fineListener = this.host.nativeElement.addEventListener('pointerdown', (e: PointerEvent) => this.fine(e), true);
   fine(e: PointerEvent) {
-    if (!e.shiftKey || e.button !== 0) return;
+    if (!e.shiftKey || e.button !== 0 || !(e.target as Element).closest('mat-slider')) return;
     e.preventDefault(); e.stopPropagation();
     (e.target as HTMLElement).focus();
     const x0 = e.clientX, v0 = this.value(), stop = new AbortController();
@@ -119,7 +124,6 @@ export class Setting {
   }
   readonly typing = signal(false);
   readonly typeTip = computed(() => `Click to type a value${this.p().enum ? ` (as shown, e.g. ${this.p().enum[0]})` : ''}. Enter sets it, Esc cancels.`);
-  private host = inject(ElementRef);
   private focusBox = afterRenderEffect(() => { if (this.typing()) { const b = this.host.nativeElement.querySelector('input.typein'); b?.focus(); b?.select(); } });
   typeKey(e: KeyboardEvent, text: string) {
     e.stopPropagation();

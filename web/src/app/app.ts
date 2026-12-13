@@ -45,6 +45,8 @@ export class App {
     if (await this.ask(`Load "${f.slot} ${f.name}"?`, "It replaces the sound you're editing and the synth starts playing it (the stored copy is only read, never changed).", 'Load')) this.ed.loadSlot(this.slot());
   }
   async newPatch() { if (await this.ask('Start from a blank sound (INIT)?', "Replaces the sound you're editing with a plain starting sound and sends it to the synth.", 'New sound')) this.ed.newPatch(); }
+  // a refused or unchanged name: the field shows the stored name again
+  rename(e: Event) { const box = e.target as HTMLInputElement; this.ed.rename(box.value); box.value = this.ed.patch.name(); }
   store() { this.dialog.open(StoreDialog, { width: '620px', autoFocus: 'dialog' }); }
   // "Start here" (public/help.html, copied from app/index.html by scripts/sync-assets.mjs; our own text)
   readonly helpHtml = signal<any>('');

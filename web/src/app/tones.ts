@@ -34,9 +34,9 @@ const TONES = [0, 1, 2, 3];
       <div class="cols">
         <div class="lab"><b>Edit together</b><span>tick columns; a change in one goes to all ticked</span></div>
         @for (t of tones; track t) {
-          <div class="colhead" [class.sel]="ed.linked().has(t)" [class.off]="!on(t)">
+          <div class="colhead" [class.sel]="ed.linked().has(t)" [class.off]="!on()[t]">
             <mat-checkbox [checked]="ed.linked().has(t)" (change)="ed.toggleLinked(t, $event.checked)">Tone {{ t + 1 }}</mat-checkbox>
-            <mat-slide-toggle hideIcon [checked]="on(t)" (change)="ed.set(sw(t), $event.checked ? 1 : 0)" [attr.aria-label]="'Tone ' + (t + 1) + ' on'"
+            <mat-slide-toggle hideIcon [checked]="on()[t]" (change)="ed.set(sw(t), $event.checked ? 1 : 0)" [attr.aria-label]="'Tone ' + (t + 1) + ' on'"
                               matTooltip="Switch this tone on or off (TONE SWITCH)" />
           </div>
         }
@@ -54,18 +54,18 @@ const TONES = [0, 1, 2, 3];
         </div>
         <div class="rows">
           @if (s.pair) {
-            <div class="trow pairhead"><span></span>@for (t of tones; track t) { <div class="pair" [class.off]="!on(t)"><span>LFO 1</span><span>LFO 2</span></div> }</div>
+            <div class="trow pairhead"><span></span>@for (t of tones; track t) { <div class="pair" [class.off]="!on()[t]"><span>LFO 1</span><span>LFO 2</span></div> }</div>
           }
           @if (s.shape) {
             <div class="trow"><span class="rowname">Shape</span>
-              @for (t of tones; track t) { <div class="shape" [class.pair]="s.pair" [class.off]="!on(t)" [innerHTML]="shape(s.id, t)"></div> }
+              @for (t of tones; track t) { <div class="shape" [class.pair]="s.pair" [class.off]="!on()[t]" [innerHTML]="shape(s.id, t)"></div> }
             </div>
           }
           @for (r of s.rows; track r.path) {
             @if (r.simple || s.x.open() || !s.simple) {
               <div class="trow" [class.expert]="!r.simple"><span class="rowname"><span>{{ r.label }}</span><button class="qbtn" [matTooltip]="r.tip" matTooltipClass="ax-tip" (click)="help($event, r.path)" [attr.aria-label]="'Help: ' + r.label">?</button></span>
                 @for (t of tones; track t) {
-                  <div class="cell" [class.pair]="!!r.twin" [class.off]="!on(t)" [class.sel]="ed.linked().has(t)">
+                  <div class="cell" [class.pair]="!!r.twin" [class.off]="!on()[t]" [class.sel]="ed.linked().has(t)">
                     <ax-setting [path]="at(r.path, t)" [bare]="true" />
                     @if (r.twin) { <ax-setting [path]="at(r.twin, t)" [bare]="true" /> }
                   </div>
@@ -98,10 +98,15 @@ export class Tones {
   });
   at = tonePath;
   sw = (t: number) => `fm.pat.tmt.tmtToneSwitch[${t}]`;
-  on = (t: number) => !!this.ed.get(this.sw(t));
+  readonly on = computed(() => TONES.map((t) => !!this.ed.get(this.sw(t))));
+  // our own SVG strings, no user text; the same drawing keeps the same SafeHtml, so Angular leaves its DOM alone
+  private drawn = new Map<string, { svg: string; safe: any }>();
   shape(id: string, t: number) {
-    this.ed.version(); // redraw on every patch change
-    return this.san.bypassSecurityTrustHtml(SHAPES[id](this.ed.model, this.ed.patch, t)); // our own SVG strings, no user text
+    const svg = (this.ed.version(), SHAPES[id](this.ed.model, this.ed.patch, t)), k = `${id}/${t}`, d = this.drawn.get(k);
+    if (d?.svg === svg) return d.safe;
+    const safe = this.san.bypassSecurityTrustHtml(svg);
+    this.drawn.set(k, { svg, safe });
+    return safe;
   }
   private dialog = inject(MatDialog);
   help(ev: Event, path: string) { openHelp(this.dialog, ev, { path }); }

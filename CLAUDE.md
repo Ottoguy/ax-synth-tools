@@ -34,7 +34,7 @@ Loaded automatically by Claude Code. Written for LLM agents; dense on purpose. L
 - Python: **`py -3`** (3.14). `python` isn't on PATH. Every run prints a harmless `Could not find platform independent libraries <prefix>` on stderr; redirect with `2>$null`. Exit code 255 when piping into `Select-Object -First` is also harmless.
 - `.venv/` (project-local) exists **only** for `pypdf` (used by `research/tools/pdf2txt.py`); run it as `.\.venv\Scripts\python.exe`. Everything else is stdlib-only and runs with `py -3`.
 - PowerShell mangles quotes passed to native exes. Put non-trivial Python in a script file, not in `py -3 -c "..."`.
-- Tests: `py -3 -m unittest discover -s tests` (**134 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
+- Tests: `py -3 -m unittest discover -s tests` (**135 tests, all passing**; the backup/bulk-dump classes skip if those files are absent, and `tests/test_web.py`'s JS tests skip without Node). No pytest. Node 24 and Edge are installed (Chrome isn't).
 - Git repo, branch `main`, remote `origin` = github.com/Ottoguy/ax-synth-tools. Commit/push only when the user asks. `.gitignore`: see §9.
 
 ## 4. Repository map
@@ -107,7 +107,7 @@ ax-synth-ai/
 │   ├── factory.py            factory Tone list access
 │   └── knowledge.py          knowledge-base lookup (describe(path), effect(kind, n), concept(id), param(id))
 ├── tests/test_schema.py      74 evidence tests (§10)
-├── tests/test_web.py         60 web-editor tests (model current/complete, each setting placed once, fold_parens + short labels, Common/MFX-control layout, simple-mode rules, picker categories, effect labels, list labels without number prefixes, dark-theme wiring, per-section expert wiring + unique section keys, help without article numbers, hidden values still stored/sent/reset, CHORUS OUTPUT SELECT raw values in the backup, slider helpers + whole-model slider sweeps, MIDI activity lights; effect undo/diff; Shape drawings swept over every waveform, filter type and range end; JS codec via Node = Python = Roland bytes; guard; web/src/app/core.ts helpers, slotGroups, the Controllers tab (beam CC, Target lists), the Effects diagram + edge popover paths + routing warnings/OFF note = app.js (WebAngularCore))
+├── tests/test_web.py         61 web-editor tests (model current/complete, each setting placed once, fold_parens + short labels, Common/MFX-control layout, simple-mode rules, picker categories, effect labels, list labels without number prefixes, dark-theme wiring, per-section expert wiring + unique section keys, help without article numbers, hidden values still stored/sent/reset, CHORUS OUTPUT SELECT raw values in the backup, slider helpers + whole-model slider sweeps, MIDI activity lights; effect undo/diff; Shape drawings swept over every waveform, filter type and range end; JS codec via Node = Python = Roland bytes; guard; web/src/app/core.ts helpers, slotGroups, the Controllers tab (beam CC, Target lists), the Effects diagram + edge popover paths + routing warnings/OFF note = app.js, every web/ synth.send through the sysex.js guards (WebAngularCore))
 ├── tests/web_vectors.mjs     Node runner for test_web.py
 └── research/
     ├── README.md             index: question -> file

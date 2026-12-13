@@ -920,7 +920,9 @@ const app = new Function("model", "getPatch", "getView", "display", "signalPath"
 // effects.ts Effects class: route / warnings / offNote with signal stand-ins
 let sys = null;
 const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
-const ed = { model, version: () => 0, systemValues: () => sys };
+// Editor.route (editor.service.ts): routing() with the Setup switches from the System read
+const ed = { model, version: () => 0, systemValues: () => sys,
+  route: () => routing(patch, sys && Object.fromEntries(Object.entries(sys).filter(([k]) => k.startsWith("fm.setup.")).map(([k, v]) => [k.split(".").pop(), v]))) };
 Object.defineProperty(ed, "patch", { get: () => patch });
 const es = read("web/src/app/effects.ts"), consts = es.slice(es.indexOf("const VIEW"), es.indexOf("// Effects tab"));
 const Effects = new Function("inject", "signal", "computed", "Editor", "DomSanitizer", "routing", "signalPath", "diagram", "edgePaths",
@@ -1018,6 +1020,27 @@ class WebAngularCore(unittest.TestCase):
         self.assertEqual(out["bad"], [])
         self.assertGreater(out["n"]["shape"], 100)  # the sweeps really ran
         self.assertGreater(out["n"]["choice"], 5000)
+
+    def test_every_send_goes_through_the_sysex_guards(self):
+        """CLAUDE.md rule 2 for the Angular editor: every synth.send() in web/src/app (selftest.ts excluded: its fake
+        synth sends nothing) carries a message built by sysex.js buildDT1 (Temporary-only guard), patchMessages
+        (= buildDT1 per block) or buildUserPatchDT1 (whole User blocks); buildUserPatchDT1 is used only inside
+        Editor.storeInSlot (the Store dialog); nothing in web/ opens MIDI itself (midi.js Synth does) or writes a port."""
+        sends, user = [], []
+        for f in sorted((ROOT / "web/src/app").glob("*.ts")):
+            if f.name == "selftest.ts":
+                continue
+            src = f.read_text(encoding="utf-8")
+            self.assertNotRegex(src, r"requestMIDIAccess|\.output\.send|outputs\.values", f.name)
+            for line in src.splitlines():
+                if "synth.send(" in line:
+                    sends.append(line)
+                    self.assertRegex(line, r"synth\.send\((buildDT1|buildUserPatchDT1)\(|for \(const m of patchMessages\(.*synth\.send\(m,", f"{f.name}: {line.strip()}")
+            for m in re.finditer(r"buildUserPatchDT1\(", src):
+                if f.name != "core.ts":  # core.ts re-exports it
+                    user.append((f.name, src[:m.start()].rfind("async storeInSlot(") > src[:m.start()].rfind("\n  async ")))
+        self.assertEqual(len(sends), 4)  # throttled edits, immediate blocks, Store, Send whole sound
+        self.assertEqual(user, [("editor.service.ts", True)])
 
 
 if __name__ == "__main__":

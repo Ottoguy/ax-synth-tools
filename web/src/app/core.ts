@@ -61,7 +61,7 @@ export function plainValue(l: string): string {
   return out || l;
 }
 export const effectKindOf = (model: Model, path: string) => Object.keys(model.effects).find((k) => model.effects[k].discriminator === path);
-const isAssign = (path: string) => /mfxControlAssign\d$/.test(path);
+export const isAssign = (path: string) => /mfxControlAssign\d$/.test(path);
 
 export function choiceList(model: Model, patch: any, path: string): [number, string][] {
   const p = model.params[path];

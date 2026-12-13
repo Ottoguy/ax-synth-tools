@@ -59,13 +59,14 @@ export function slotGroups(model: any) {
       @if (why()) { <p class="help" aria-live="polite">{{ why() }}</p> }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>{{ done() ? 'Close' : 'Cancel' }}</button>
+      <button mat-button mat-dialog-close [disabled]="busy()">{{ done() ? 'Close' : 'Cancel' }}</button>
       <button mat-flat-button class="danger" [disabled]="!!why() || busy()" (click)="store()">Store in slot</button>
     </mat-dialog-actions>`,
 })
 export class StoreDialog {
   readonly ed = inject(Editor);
   private dialog = inject(MatDialog);
+  private ref = inject(MatDialogRef);
   readonly groups = slotGroups(this.ed.model);
   readonly slot = signal<number | null>(this.ed.lastSlot());
   readonly slotName = signal<string | null>(null);
@@ -104,10 +105,10 @@ export class StoreDialog {
     if (!(await confirmBox(this.dialog, `Replace "${this.slotName()}" in slot ${label}?`,
       `The synth's stored sound in slot ${label} is replaced by "${this.ed.patch.name()}". ` +
       (this.download() ? 'The old one is downloaded as a file first.' : 'The old one is NOT saved first (download box unticked).'), 'Replace it'))) return;
-    this.busy.set(true);
+    this.busy.set(true); this.ref.disableClose = true; // no Esc / backdrop close while writing
     try {
       if (await this.ed.storeInSlot(n, label, this.download(), (text, kind) => this.result.set({ text, kind }))) { this.done.set(true); this.slotName.set(this.ed.patch.name()); }
     } catch (e: any) { this.result.set({ text: e.message, kind: 'bad' }); this.ed.fail(e); }
-    this.busy.set(false);
+    this.busy.set(false); this.ref.disableClose = false;
   }
 }

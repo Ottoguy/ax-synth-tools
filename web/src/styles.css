@@ -71,7 +71,7 @@ svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: 
 .setting mat-slider { width: auto; min-width: 0; margin: 0; }
 .setting output { font: 15px/1 Archivo, sans-serif; font-variation-settings: "wght" var(--w, 450); font-variant-numeric: tabular-nums; text-align: right; }
 .setting .reset { width: 32px; height: 32px; padding: 6px; color: var(--changed); }
-.setting .reset.hide { visibility: hidden; }
+span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* keeps the place of the reset button while nothing changed */
 .setting mat-select { padding: 6px 10px; border-radius: var(--r); background: var(--mat-sys-surface-container-high); }
 .setting.bare { padding-left: 8px; min-height: 40px; grid-template-columns: minmax(60px, 1fr) 44px 28px; }
 .setting.bare.wide { grid-template-columns: minmax(80px, 1fr) 28px; }

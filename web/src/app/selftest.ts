@@ -4,7 +4,8 @@ import { Patch, addrToInt, hex, userPatchAddress } from './core';
 // ?selftest: offline check of the Editor's MIDI logic with a fake synth that has its own memory
 // (DT1s are written into it, RQ1s answered from it). Result: body[data-selftest] (JSON) + one SELFTEST log line.
 // Checks the throttled sends, Edit together, reset, undo/redo, effect type changes (block, then type byte),
-// Send + check, Load, the whole Store flow, and that every DT1 lands only in the Temporary Patch or the chosen slot.
+// Send + check, Load, the whole Store flow (and its abort when the backup read fails), Copy a tone + undo, a refused
+// name, Revert all, and that every DT1 lands only in the Temporary Patch or the chosen slot.
 export async function runSelftest(ed: Editor) {
   const m = ed.model, mem = new Map<number, number>(), sent: number[][] = [];
   const TEMP = m.meta.temporaryPatch, last = m.blocks[m.blocks.length - 1], TEMP_END = TEMP + last.offset + last.size;
@@ -65,6 +66,28 @@ export async function runSelftest(ed: Editor) {
   const stored = await ed.storeInSlot(STORE_SLOT, '1-8', true, () => {});
   const back = await (ed as any).readBlocks(userPatchAddress(STORE_SLOT));
   res.store = stored && downloads === 1 && back.name() === 'NEW SEVEN' && back.get(lvl) === 77;
+  // 9b. Store with backup when the slot can't be read: nothing is written (CLAUDE.md rule 2: abort before any write)
+  const req = fake.request, slotA = userPatchAddress(STORE_SLOT);
+  fake.request = async (a: number, s: number) => { if (a >= slotA && a < slotA + 0x10000) throw new Error('no reply'); return req(a, s); };
+  const before = sent.length;
+  let threw = false;
+  try { await ed.storeInSlot(STORE_SLOT, '1-8', true, () => {}); } catch { threw = true; }
+  fake.request = req;
+  res.storeAbort = threw && sent.slice(before).every((b) => b[6] !== 0x12) && downloads === 1;
+  // 9c. Copy a tone, then undo: tone 2's block comes back, on screen and on the synth
+  const t1 = hex(ed.patch.blocks['tone[1]']);
+  ed.set(cut(0), 99); await wait(60); ed.copyTone(0, 1); await wait(60);
+  const copied = ed.get(cut(1)) === 99;
+  ed.undo(); await wait(150);
+  res.copyUndo = copied && hex(ed.patch.blocks['tone[1]']) === t1 &&
+    hex(Array.from({ length: 154 }, (_, i) => mem.get(TEMP + m.blocks[6].offset + i))) === t1;
+  // 9d. a refused name (not ASCII) changes nothing and adds no undo step
+  const nm = ed.patch.name(), undoN = (ed as any).undoStack.length;
+  ed.rename('Bä'); await wait(60);
+  res.renameRefused = ed.patch.name() === nm && (ed as any).undoStack.length === undoN;
+  // 9e. Revert all: the original comes back and the synth holds it
+  ed.revertAll(); await wait(1200);
+  res.revertAll = ed.changes().length === 0 && ed.verify()?.kind === 'ok';
   // 10. guard: every DT1 hit the Temporary Patch or the chosen slot, nothing else
   const slot = userPatchAddress(STORE_SLOT);
   const stray = sent.filter((b) => b[6] === 0x12).map((b) => addrToInt(b.slice(7, 11)))

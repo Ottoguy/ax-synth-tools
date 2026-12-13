@@ -5,7 +5,7 @@
     <button mat-flat-button class="connect" (click)="ed.connect()" [disabled]="ed.connected()">Connect</button>
     <button mat-stroked-button (click)="read()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Read the sound the synth is playing now')">Read</button>
     <span class="sep"></span>
-    <input class="name" [value]="name()" (change)="ed.rename($any($event.target).value)" maxlength="12" aria-label="Sound name" />
+    <input class="name" [value]="name()" (change)="rename($event)" maxlength="12" aria-label="Sound name" />
     <span class="sep"></span>
     <mat-select class="slot" [value]="slot()" (selectionChange)="slot.set($event.value)" aria-label="Stored sound to load" panelClass="ax-panel">
       @for (g of slotGroups; track g.label) {
@@ -55,13 +55,8 @@
       @case ('log') { <section class="sec"><h2>MIDI log</h2><pre class="log">@for (l of ed.logLines(); track $index) {{{ l }}
 }</pre></section> }
       @default {
-        @if (panel()) {
-          @for (s of sections(); track s.id) {
-            <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
-          }
-        } @else {
-          <section class="sec"><h2>{{ tab() === 'help' ? 'Help' : 'Not built yet' }}</h2>
-            <p class="help">This part is still in the current editor; the Angular editor is being built next to it.</p></section>
+        @for (s of sections(); track s.id) {
+          <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
         }
       }
     }

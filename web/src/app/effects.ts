@@ -3,7 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { Editor } from './editor.service';
 import { Section } from './section';
 import { Setting } from './setting';
-import { routing, signalPath, labelOf, toneOf } from './core';
+import { signalPath, labelOf, toneOf } from './core';
 import { diagram, edgePaths } from './diagram';
 
 const VIEW: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.mfx_control': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
@@ -18,7 +18,7 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
     <section class="sec routingbox">
       <h2>Signal path</h2>
       @if (warnings().length) { <ul class="routing">@for (w of warnings(); track w) { <li class="warn">{{ w }}</li> }</ul> }
-      <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)"></div>
+      <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)" (keydown.enter)="key($event)" (keydown.space)="key($event)"></div>
       @if (edit(); as e) {
         <div class="edgeedit"><div class="grid">@for (p of e.paths; track p) { <ax-setting [path]="p" [name]="edgeName(p)" [class.inactive]="dim(e.key, p)" /> }</div>
           @if (!e.paths.length) { <p>No tone is switched on.</p> }
@@ -45,14 +45,12 @@ export class Effects {
   edgeName(p: string) { const t = toneOf(p); return t === null ? '' : `Tone ${t + 1}: ${labelOf(this.ed.model.params[p])}`; }
   // like app.js: a mousedown outside the value editor (and not on another diagram value) closes it, so it never goes stale
   outside(e: Event) { const t = e.target as Element; if (this.edit() && !t.closest?.('.edgeedit, [data-edit], .cdk-overlay-container')) this.edit.set(null); }
-  readonly svg = computed(() => (this.ed.version(), this.san.bypassSecurityTrustHtml(diagram(this.ed.model, this.ed.patch, signalPath(this.ed.patch), this.view()))));
-  // routing() as in app.js; the Setup effect switches come from the System read (if any)
-  private readonly route = computed(() => {
-    this.ed.version();
-    const sv = this.ed.systemValues(), setup: any = sv ? {} : null;
-    if (sv) for (const [k, v] of Object.entries(sv)) if (k.startsWith('fm.setup.')) setup[k.split('.').pop()!] = v;
-    return routing(this.ed.patch, setup) as any[];
-  });
+  // the string first: an unchanged diagram keeps its DOM (focus, hover) when an unrelated setting moves
+  private readonly html = computed(() => (this.ed.version(), diagram(this.ed.model, this.ed.patch, signalPath(this.ed.patch), this.view())));
+  readonly svg = computed(() => this.san.bypassSecurityTrustHtml(this.html()));
+  private readonly route = computed(() => this.ed.route());
+  // the effect types: the sections below change only with them (or the view), not with every edit
+  private readonly types = computed(() => (this.ed.version(), Object.keys(MEMBERS).map((s) => this.ed.patch.effectType(MEMBERS[s])).join()));
   readonly warnings = computed(() => this.route().filter((x) => x.level === 'warn').map((x) => x.text));
   // a chorus/reverb set to OFF while sends still feed it
   readonly offNote = computed(() => {
@@ -60,7 +58,7 @@ export class Effects {
     return unit && this.route().some((x) => x.unit === kind && x.offFed) ? `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.` : '';
   });
   readonly sections = computed(() => {
-    this.ed.version();
+    this.types();
     const pan = this.ed.model.panels.find((p: any) => p.id === 'effects');
     return pan.sections.filter((s: any) => VIEW[s.id] === this.view())
       .flatMap((s: any) => {
@@ -74,6 +72,12 @@ export class Effects {
         return [s, { id: `type.${kind}`, key: `effect:${kind}`, title: `${unit} ${n}: ${t.name}${t.category ? ` (${t.category})` : ''}`, help: t.description || '', params: this.ed.patch.effectParams(kind) }];
       });
   });
+  // Enter / Space on a focused diagram label does what a click does (app.js)
+  key(ev: Event) {
+    if (!(ev.target as Element).closest?.('[data-go], [data-edit]')) return;
+    ev.preventDefault(); this.click(ev);
+    setTimeout(() => (document.querySelector('.edgeedit input, .edgeedit mat-select') as HTMLElement | null)?.focus()); // into the value editor, if one opened
+  }
   click(ev: Event) {
     const t = ev.target as Element, go = t.closest('[data-go]')?.getAttribute('data-go'), key = t.closest('[data-edit]')?.getAttribute('data-edit');
     if (go === 'tones') location.hash = 'tones';
