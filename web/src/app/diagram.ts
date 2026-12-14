@@ -1,16 +1,16 @@
 // @ts-nocheck: port of app/app.js diagram() and edgePaths() (Effects signal path), same boxes, arrows and labels;
 // roomier layout and rounded, tinted boxes (user 2026-12-14). Tone boxes, MFX, Chorus/Delay, Reverb, OUTPUT; arrows
-// dotted at 0, else solid and thicker with the value. data-go on boxes scrolls to their settings; data-edit on labels opens an editor.
+// dotted at 0, else solid and thicker with the value. data-go on boxes selects the unit shown beside the diagram (or opens the Tones tab); data-edit on labels opens an editor.
 import { display, signalPath } from '../../../app/patch.js';
 
 export function diagram(model, patch, sp, effectView) {
-  const W = 920, H = 262;
+  const W = 920, H = 290;
   const act = "var(--flow)", idle = "var(--idle)";
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const kind = (go) => (go === "tones" ? "tone" : go ? "fx" : "out");
   const box = (x, y, w, h, title, sub, on, go) =>
-    `<g class="node ${kind(go)} ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}"` : ""}>` +
-    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Go to these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>` +
+    `<g class="node ${kind(go)} ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}" tabindex="0" role="button"` : ""}${go && go !== "tones" ? ` aria-pressed="${go === effectView}"` : ""}>` +
+    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Show these settings in the framed panel" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>` +
     `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 3 : h / 2 + 5)}" class="t">${esc(title)}</text>` +
     (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 13}" class="s">${esc(sub)}</text>` : "") + `</g>`;
   // Arrow style: dotted only when its value is 0; otherwise solid, thicker the closer
@@ -27,12 +27,13 @@ export function diagram(model, patch, sp, effectView) {
       `${zero ? ' stroke-dasharray="4 4"' : ""} stroke-linecap="round" marker-end="url(#${on ? "a1" : "a0"})"/>` +
       (text ? label(lx ?? mx, ly ?? (y1 + y2) / 2 - 4, text, key, on) : "");
   };
-  const TH = 38, tonesY = (t) => 28 + t * 52;  // tone boxes TH high
+  // tone boxes TH high; Tone 1 and Tone 4 centred on the Chorus/Delay and Reverb inputs, so the tones' send arrows run straight
+  const TH = 38, TS = 62, tonesY = (t) => 26 + t * TS;
   const TX = 200;                               // where tone arrows start (room for "→ MFX")
-  const mfx = { x: 330, y: 98, w: 170, h: 56 };
-  const cho = { x: 600, y: 16, w: 170, h: 50 };
-  const rev = { x: 600, y: 190, w: 170, h: 50 };
-  const out = { x: 836, y: 98, w: 78, h: 56 };
+  const mfx = { x: 330, y: 110, w: 170, h: 56 };
+  const cho = { x: 600, y: tonesY(0) + TH / 2 - 12, w: 170, h: 50 };
+  const rev = { x: 600, y: tonesY(3) + TH / 2 - 28, w: 170, h: 50 };
+  const out = { x: 836, y: 110, w: 78, h: 56 };
   const mfxOn = sp.mfx.type !== 0;
   const choOn = sp.chorus.type !== 0 && sp.chorus.level > 0;
   const revOn = sp.reverb.type !== 0 && sp.reverb.level > 0;
@@ -45,7 +46,8 @@ export function diagram(model, patch, sp, effectView) {
   s += label(12, 14, `sound output: ${shown("fm.pat.common.patchOutputAssign")}`, "outAssign", false, "start", "Click to change where the sound goes (OUTPUT ASSIGN)");
   for (const t of sp.tones) {
     const y = tonesY(t.tone) + TH / 2;
-    if (byTone) s += label(146, y + 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`);
+    if (byTone) s += label(146, y + 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`)
+      .replace('data-edit="outAssign"', `data-edit="outAssign" data-tone="${t.tone}"`); // which tone's setting to go to
     if (t.on && t.via) s += edge(TX, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out);
     if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 10 + t.tone * 12, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", mfx.x + mfx.w / 2, mfx.y - 12, undefined, t.out);
   }
@@ -58,16 +60,16 @@ export function diagram(model, patch, sp, effectView) {
   // the tones' sends leave from a bracket joining all four tones, so no single tone looks like the source (critique F21)
   const busTop = tonesY(0) + TH / 2, busBot = tonesY(3) + TH / 2;
   if (on.length) s += `<path d="M${TX},${busTop} V${busBot}" stroke="${act}" stroke-width="1.2" fill="none"/>`;
-  s += edge(TX, busTop, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 415, 20, "toneCho", maxCho);
-  s += edge(TX, busBot, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 415, 254, "toneRev", maxRev);
+  s += edge(TX, busTop, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 415, busTop - 8, "toneCho", maxCho);
+  s += edge(TX, busBot, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 415, busBot + 18, "toneRev", maxRev);
   const mfxLive = on.some((t) => t.via);
-  s += edge(mfx.x + mfx.w, mfx.y + 28, out.x, out.y + 28, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 560, 120, "mfxOut", sp.mfx.out);
-  s += edge(mfx.x + mfx.w, mfx.y + 10, cho.x, cho.y + 36, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 530, 72, "mfxCho", sp.mfx.cho);
-  s += edge(mfx.x + mfx.w, mfx.y + 46, rev.x, rev.y + 14, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 530, 190, "mfxRev", sp.mfx.rev);
+  s += edge(mfx.x + mfx.w, mfx.y + 28, out.x, out.y + 28, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 560, mfx.y + 22, "mfxOut", sp.mfx.out);
+  s += edge(mfx.x + mfx.w, mfx.y + 10, cho.x, cho.y + 36, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 530, mfx.y - 22, "mfxCho", sp.mfx.cho);
+  s += edge(mfx.x + mfx.w, mfx.y + 46, rev.x, rev.y + 14, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 530, mfx.y + 82, "mfxRev", sp.mfx.rev);
   const choFed = choOn && (anyCho || (mfxLive && sp.mfx.cho > 0));
-  s += edge(cho.x + cho.w, cho.y + 25, out.x, out.y + 12, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 808, 32, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
-  s += edge(cho.x + 85, cho.y + cho.h, rev.x + 85, rev.y, choFed && sp.chorus.toReverb && revOn, `to reverb: ${sp.chorus.toReverb ? "yes" : "no"} (output ${shown("fm.pat.cho.chorusOutputSelect")})`, cho.x + 85, 168, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
-  s += edge(rev.x + rev.w, rev.y + 25, out.x, out.y + 44, revOn, `level ${sp.reverb.level}`, 808, 236, "revLevel", sp.reverb.level);
+  s += edge(cho.x + cho.w, cho.y + 25, out.x, out.y + 12, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 808, cho.y + 14, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
+  s += edge(cho.x + 85, cho.y + cho.h, rev.x + 85, rev.y, choFed && sp.chorus.toReverb && revOn, `to reverb: ${sp.chorus.toReverb ? "yes" : "no"} (output ${shown("fm.pat.cho.chorusOutputSelect")})`, cho.x + 85, rev.y - 22, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
+  s += edge(rev.x + rev.w, rev.y + 25, out.x, out.y + 44, revOn, `level ${sp.reverb.level}`, 808, rev.y + 46, "revLevel", sp.reverb.level);
   for (const t of sp.tones) {
     s += box(12, tonesY(t.tone), 128, TH, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
   }

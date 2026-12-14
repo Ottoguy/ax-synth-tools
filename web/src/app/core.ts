@@ -164,3 +164,17 @@ export const SHAPES: Record<string, (m: Model, p: any, t: number) => string> = {
   'tone.tvf': (m, p, t) => filterShape(m, p, t),
   'tone.lfo': (m, p, t) => [0, 1].map((i) => lfoShape(m, p, t, i)).join(''),
 };
+
+// web/ layout decisions on top of the generated model (user 2026-12-14; app/ keeps model.json as it is):
+// the output assigns are everyday settings; each tone's comes first in its Outputs section, the sound's sits in the MFX settings
+export function webLayout(model: Model) {
+  const move = (path: string, to: any, at = 0) => {
+    for (const pan of model.panels) for (const s of pan.sections) s.params = s.params.filter((p: string) => p !== path);
+    to.params.splice(at, 0, path);
+    model.params[path].simple = true;
+  };
+  const sec = (panel: string, id: string) => model.panels.find((p: any) => p.id === panel).sections.find((s: any) => s.id === id);
+  move('fm.pat.common.patchOutputAssign', sec('effects', 'fx.mfx'));
+  for (const t of [0, 1, 2, 3]) move(`fm.pat.tone[${t}].toneOutputAssign`, sec(`tone${t + 1}`, 'tone.output'));
+  return model;
+}

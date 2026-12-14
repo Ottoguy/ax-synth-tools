@@ -1,3 +1,4 @@
+import { Section } from './section';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Editor } from './editor.service';
@@ -11,7 +12,7 @@ const SRC_AFTERTOUCH = 97; // matrix source raw value (raw = CC number; 96 PITCH
 // synth's system settings; the sound reacts through its Matrix Control routings with that source.
 @Component({
   selector: 'ax-controllers',
-  imports: [Setting, MatButtonModule],
+  imports: [Setting, MatButtonModule, Section],
   template: `
     @for (s of sections(); track s.title) {
       <section class="sec">
@@ -31,10 +32,13 @@ const SRC_AFTERTOUCH = 97; // matrix source raw value (raw = CC number; 96 PITCH
           <div class="grid">@for (r of s.mfx; track r.path) { <ax-setting class="simple" [path]="r.path" [name]="r.name" /> }</div>
         }
       </section>
-    }`,
+    }
+    <!-- MFX control (moved from the Effects tab, user 2026-12-14): one column per control 1-4 -->
+    <ax-section data-stage="fx" [title]="mfxControl.title" [help]="mfxControl.help" [more]="mfxControl.more || ''" [params]="mfxControl.params" [cols]="4" />`,
 })
 export class Controllers {
   readonly ed = inject(Editor);
+  readonly mfxControl = this.ed.model.panels.find((p: any) => p.id === 'effects').sections.find((s: any) => s.id === 'fx.mfx_control');
   readonly all = signal<Record<string, boolean>>({}); // "show expert targets" per section
   toggle(t: string) { this.all.update((a) => ({ ...a, [t]: !a[t] })); }
   private withSource(src: number, prefix: string, suffix: string) { return [1, 2, 3, 4].filter((k) => this.ed.get(`${prefix}${k}${suffix}`) === src); }

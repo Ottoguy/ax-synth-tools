@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Patch, Synth, buildDT1, buildUserPatchDT1, userPatchAddress, addrToInt, decodeValue, display, hex, patchMessages, labelOf, toneOf, effectKindOf, axisFrac, routing, type Model } from './core';
+import { Patch, Synth, buildDT1, buildUserPatchDT1, userPatchAddress, addrToInt, decodeValue, display, hex, patchMessages, labelOf, toneOf, effectKindOf, axisFrac, routing, type Model, webLayout } from './core';
 
 // Editor state and the MIDI side of every action: the same behaviour as app/app.js
 // (live edits throttled ~25 ms, whole blocks for effect type changes and undo, send + read-back check).
@@ -52,7 +52,7 @@ export class Editor {
   private lastStep = { key: null as string | null, t: 0 };
 
   async load() {
-    this.model = await (await fetch('model.json')).json();
+    this.model = webLayout(await (await fetch('model.json')).json());
     this.patch = Patch.initial(this.model);
     this.original = this.patch.clone();
     // MIDI OUT / IN lights: lit for 90 ms per message

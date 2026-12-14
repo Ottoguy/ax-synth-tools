@@ -46,7 +46,7 @@ export function expertState(title: string) {
         @for (row of rows(); track $index) { <div class="mrow">@for (path of row; track path) { <ax-setting [path]="path" /> }</div> }
       </div>
     } @else {
-      <div class="grid">
+      <div class="grid" [class.bycols]="cols()" [style.--cols]="cols()" [style.--rows]="cols() ? ceil(visible().length / cols()) : null">
         @for (path of visible(); track path) { <ax-setting [path]="path" /> }
       </div>
     }`,
@@ -59,6 +59,8 @@ export class Section {
   readonly more = input('');
   readonly params = input.required<string[]>();
   readonly alone = input(false); // TMT / Matrix tab: an all-expert section is always open, no button (as app.js)
+  readonly cols = input(0); // >0: this many columns, filled top to bottom (MFX control: one column per control)
+  ceil = Math.ceil;
   readonly rowSize = input(0); // >0: lay the settings out in rows of this many
   readonly rows = computed(() => { const n = this.rowSize(), v = this.visible(); return Array.from({ length: Math.ceil(v.length / n) }, (_, i) => v.slice(i * n, i * n + n)); });
   readonly key = input('');       // the expert-state key, when the title changes (an effect type's section: one per unit)

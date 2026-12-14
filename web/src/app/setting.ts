@@ -17,7 +17,17 @@ import { openHelp } from './help';
   host: { class: 'setting', '[attr.data-path]': 'path()', '[class.changed]': 'changed()', '[class.simple]': 'p().simple', '[class.bare]': 'bare()', '[class.wide]': 'select()' },
   template: `
     @if (!bare()) { <span class="name"><span>{{ label() }}</span><button class="qbtn" [matTooltip]="tip()" matTooltipClass="ax-tip" (click)="help($event)" [attr.aria-label]="'Help: ' + label()">?</button></span> }
-    @if (select()) {
+    @if (twoStep()) {
+      <!-- MFX type in two steps (user 2026-12-14): the category first (sends nothing), then the type in it -->
+      <div class="two">
+        <mat-select [panelWidth]="null" [value]="cat()" (selectionChange)="chooseCat($event.value, sel2)" [attr.aria-label]="label() + ' category'" panelClass="ax-panel">
+          @for (g of groups(); track g.name) { <mat-option [value]="g.name">{{ g.name }}@if (!through(g)) { ({{ g.items.length }})}</mat-option> }
+        </mat-select>
+        <mat-select #sel2 [panelWidth]="null" [disabled]="through(catGroup())" [value]="value()" placeholder="Choose a type…" (selectionChange)="pick($event.value, sel2)" [attr.aria-label]="label()" panelClass="ax-panel">
+          @for (o of catItems(); track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }
+        </mat-select>
+      </div>
+    } @else if (select()) {
       <mat-select #sel [value]="value()" (selectionChange)="pick($event.value, sel)" [attr.aria-label]="label()" panelClass="ax-panel">
         @if (groups(); as g) {
           @for (grp of g; track grp.name) {
@@ -66,7 +76,8 @@ export class Setting {
   readonly list = input<(() => any[]) | null>(null);      // a different value list; a 3rd item names an option group
   readonly p = computed(() => this.ed.model.params[this.path()]);
   readonly label = computed(() => this.name() || labelOf(this.p()));
-  readonly tip = computed(() => `${this.p().label}\n\n${this.p().help}`);
+  // a list shows its values itself: its tooltip leaves out the 'Values: …' sentence (the '?' panel keeps it)
+  readonly tip = computed(() => `${this.p().label}\n\n${this.select() ? this.p().help.replace(/\s*Values?:[^]*$/, '') : this.p().help}`);
   readonly select = computed(() => isSelect(this.p(), this.path()));
   readonly value = computed(() => this.ed.get(this.path()));
   readonly changed = computed(() => this.ed.changed(this.path()));
@@ -89,6 +100,18 @@ export class Setting {
     if (!g.items.some((x: any) => x.values.includes(v))) out.unshift({ name: '', items: [[v, text.get(v) ?? String(v)]] }); // e.g. OFF
     return out;
   });
+  // MFX type: category, then type; the chosen category holds only until the value changes (a pick, undo, Load…)
+  readonly twoStep = computed(() => this.p().control === 'effectType' && effectKindOf(this.ed.model, this.path()) === 'mfx');
+  readonly catSel = signal<{ v: number; name: string } | null>(null);
+  readonly cat = computed(() => { const s = this.catSel(), v = this.value(); return s && s.v === v ? s.name : this.groups()?.find((g: any) => g.items.some((o: any) => o[0] === v))?.name ?? ''; });
+  readonly catGroup = computed(() => this.groups()?.find((g: any) => g.name === this.cat()));
+  readonly catItems = computed(() => this.catGroup()?.items ?? []);
+  through(g: any) { return g?.items.length === 1 && g.items[0][0] === 0; } // 'No effect (THROUGH)': nothing to choose
+  // a category change sends nothing, except 'No effect', which is its one type
+  chooseCat(name: string, sel: { value: any }) {
+    const g = this.groups()?.find((x: any) => x.name === name);
+    if (this.through(g)) { if (this.value() !== 0) this.pick(0, sel); } else this.catSel.set({ v: this.value(), name });
+  }
   private dialog = inject(MatDialog);
   // a chorus or reverb type change replaces that unit's settings: ask first (MFX: no question, user 2026-09-29; undo is enough)
   async pick(v: number, sel: { value: any }) {

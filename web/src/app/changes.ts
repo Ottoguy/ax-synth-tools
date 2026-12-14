@@ -73,6 +73,7 @@ export class Changes {
       const unit: any = { mfx: 'MFX', chorus: 'Chorus/Delay', reverb: 'Reverb' };
       for (const [kind, e] of Object.entries<any>(m.effects)) for (const t of e.types) for (const p of t.params) w.set(p, ['Effects', `${unit[kind]} ${t.number}: ${t.name}`]);
       w.set('fm.pat.common.patchName', ['Top of the page', 'Sound name']);
+      for (const p of m.panels.find((x: any) => x.id === 'effects').sections.find((s: any) => s.id === 'fx.mfx_control').params) w.set(p, ['Controllers', w.get(p)![1]]);
     }
     return w.get(path) || ['', ''];
   }
@@ -82,7 +83,7 @@ export class Changes {
     const pan = m.panels.find((x: any) => x.tone === undefined && x.sections.some((s: any) => s.params.includes(path)));
     const sec = pan?.sections.find((s: any) => s.params.includes(path));
     const tsec = tone ? m.panels.find((x: any) => x.tone === 0).sections.find((s: any) => s.params.includes(tonePath(path, 0))) : null;
-    const tab = pan?.id || (tone ? 'tones' : p.union ? 'effects' : 'common');
+    const tab = sec?.id === 'fx.mfx_control' ? 'controllers' : pan?.id || (tone ? 'tones' : p.union ? 'effects' : 'common'); // MFX control: Controllers tab
     const view = p.union?.[0] ?? VIEW[sec?.id];
     if (view) this.ed.effectView.set(view);
     const key = tsec ? TONE_HEAD[tsec.id] || tsec.title : p.union ? `effect:${p.union[0]}` : sec?.title;

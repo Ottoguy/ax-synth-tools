@@ -76,7 +76,7 @@ svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: 
 .setting output { font: 15px/1 Archivo, sans-serif; font-variation-settings: "wght" var(--w, 450); font-variant-numeric: tabular-nums; text-align: right; }
 .setting .reset { width: 32px; height: 32px; padding: 6px; color: var(--changed); }
 span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* keeps the place of the reset button while nothing changed */
-.setting mat-select { padding: 6px 10px; border-radius: var(--r); background: var(--mat-sys-surface-container-high); }
+.setting mat-select { min-width: 0; box-sizing: border-box; padding: 6px 10px; border-radius: var(--r); background: var(--mat-sys-surface-container-high); }
 .setting.bare { padding-left: 8px; min-height: 40px; grid-template-columns: minmax(60px, 1fr) 44px 28px; }
 .setting.bare.wide { grid-template-columns: minmax(80px, 1fr) 28px; }
 /* sliders in graphite: Material's primary is the graphite palette; the knob and fill follow it */
@@ -181,7 +181,10 @@ ax-controllers .grid { grid-template-columns: repeat(2, minmax(0, 520px)); }
 .diagram text.e.on { fill: var(--mat-sys-on-surface); }
 .diagram .link { cursor: pointer; } .diagram text.e.link { text-decoration: underline; font-weight: 600; }
 .diagram .node.link:hover rect { stroke-width: 2.4; }
-.diagram .node.sel rect { stroke: var(--mat-sys-tertiary); stroke-width: 3; }
+/* the selected unit (its settings are in the framed panel): signal-blue body and a thick frame, like the panel */
+.diagram .node.fx.sel rect { fill: var(--mat-sys-tertiary); stroke: var(--mat-sys-tertiary); stroke-width: 4; stroke-dasharray: none; }
+.diagram .node.fx.sel text { fill: var(--mat-sys-on-tertiary); }
+.diagram .node.link:focus { outline: none; } .diagram .node.link:focus-visible rect { stroke: var(--mat-sys-on-surface); stroke-width: 3; }
 .edgeedit { position: relative; padding: 8px 36px 8px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
 .edgeedit .close { position: absolute; right: 0; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--mat-sys-outline); background: none; color: inherit; cursor: pointer; }
 
@@ -307,4 +310,17 @@ ol.keep li { margin-bottom: 6px; }
 .routingbox .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .routingbox .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .logbtns { display: flex; gap: 8px; margin: 0 0 8px; }
-ax-section[id^="fx-"] { scroll-margin-top: calc(var(--hdr, 110px) + 8px); } /* a diagram box scrolls its settings to just under the header */
+/* Effects: the selected unit's settings beside the diagram, one setting per row; under it when the window is narrow */
+.fxtop { display: grid; grid-template-columns: 430px minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.fxtop > .side { order: -1; } /* the selected unit's settings left of the diagram */
+.fxtop > .side { margin-top: 14px; padding: 0 16px 4px; border: 3px solid var(--mat-sys-tertiary); border-radius: 12px;
+  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 35%, var(--mat-sys-surface)); }
+.fxtop > .side > .sec:first-child { border-top: 0; }
+.fxtop > .sec { border-top: 0; }
+.fxtop > .side .grid { grid-template-columns: 1fr; }
+@media (max-width: 1199px) { .fxtop { grid-template-columns: 1fr; } .fxtop > .side { order: 0; } }
+.fxtop > .side h2 { font-size: 16px; }
+.setting .two { display: grid; gap: 4px; min-width: 0; padding: 4px 0; } /* MFX type: category above type */
+/* MFX control on Controllers: one column per control, filled top to bottom */
+.grid.bycols { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; }
+@media (max-width: 1199px) { .grid.bycols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; } }
