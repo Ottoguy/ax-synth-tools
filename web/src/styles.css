@@ -11,6 +11,7 @@ app-root, ax-section, ax-tones, ax-changes { display: block; }
 body { margin: 0; background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); font: var(--mat-sys-body-medium); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { font-family: Archivo, "Segoe UI", sans-serif; }
 ::selection { background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface); }
+:root { scrollbar-color: var(--mat-sys-outline) transparent; caret-color: var(--mat-sys-on-surface); }
 
 /* ------------------------------------------------------------------ shell */
 :root { --gap: 8px; --r: 6px; --changed-w: 2px; }
@@ -44,7 +45,7 @@ main { padding: 8px 20px 80px; max-width: 1800px; }
 footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 4px 16px;
   background: var(--mat-sys-surface-container); border-top: 1px solid var(--mat-sys-outline-variant); font-size: 13px; }
 footer .last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mat-sys-on-surface-variant); }
-footer .note { color: var(--mat-sys-on-surface-variant); }
+footer .note { color: var(--mat-sys-on-surface-variant); border: 0; background: none; padding: 0; max-width: none; }
 footer .verify.ok { color: light-dark(#1f6b3a, #7fd39d); } footer .verify.bad { color: var(--mat-sys-error); } footer .verify.busy { color: var(--mat-sys-tertiary); }
 svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mat-mdc-icon-button svg { width: 18px; height: 18px; }
@@ -54,7 +55,10 @@ svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: 
 .sec { display: block; padding: 18px 0 22px; border-top: 1px solid var(--mat-sys-outline-variant); }
 .sec:first-child { border-top: 0; }
 .sec h2 { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
-.sec h2 .q { width: 28px; height: 28px; padding: 0; font: 700 13px inherit; }
+/* the heading's "?" looks like every other "?" (.qbtn): a small outlined circle (the old `font: … inherit` shorthand was invalid, so the glyph rendered at icon size) */
+.sec h2 .q { width: 22px; height: 22px; padding: 0; margin-left: 4px; border: 1px solid var(--mat-sys-outline-variant); border-radius: 50%;
+  color: var(--mat-sys-on-surface-variant); font: 600 12px/1 'Segoe UI', sans-serif; --mat-icon-button-state-layer-size: 22px; }
+.sec h2 .q:hover { color: var(--mat-sys-on-surface); border-color: var(--mat-sys-on-surface); }
 .sec .help { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); max-width: 80ch; font-size: 13px; }
 .xbtn { margin: 0 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: var(--gap); }
@@ -145,7 +149,7 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .copybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
 .copybar select { font: inherit; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container-lowest); color: var(--mat-sys-on-surface); }
 .copybar .hint { color: var(--mat-sys-on-surface-variant); font-size: 12px; }
-.note { padding: 8px 12px; border-left: 3px solid var(--mat-sys-outline); background: var(--mat-sys-surface-container-low); max-width: 75ch; }
+.note { padding: 8px 12px; border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--r); background: var(--mat-sys-surface-container-low); max-width: 75ch; }
 .systable { border-collapse: collapse; } .systable td { padding: 4px 16px 4px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
 .store .warn { color: var(--mat-sys-error); } .store mat-select { margin: 8px 0; } .store .help { font-size: 12px; color: var(--mat-sys-on-surface-variant); margin: 0 0 10px 32px; }
 .verify.ok { color: var(--mat-sys-tertiary); } .verify.bad { color: var(--mat-sys-error); }
@@ -206,6 +210,7 @@ input.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--mat-sy
 .qbtn { border: 1px solid var(--mat-sys-outline-variant); background: none; color: var(--mat-sys-on-surface-variant); border-radius: 50%;
   width: 20px; height: 20px; padding: 0; font: 600 12px/1 'Segoe UI', sans-serif; cursor: pointer; vertical-align: 1px; margin-left: 2px; }
 .qbtn:hover { color: var(--mat-sys-on-surface); border-color: var(--mat-sys-on-surface); }
+.qbtn:focus-visible, .sec h2 .q:focus-visible { outline: 2px solid var(--mat-sys-on-surface); outline-offset: 2px; }
 .ax-help .mat-mdc-dialog-surface { border-radius: 6px; padding: 12px 4px 4px 16px; }
 .ax-help .helphead { display: flex; align-items: flex-start; gap: 8px; padding-right: 8px; }
 .ax-help h3 { margin: 4px 0 0; flex: 1; font: 650 17px/1.25 Archivo, sans-serif; }
