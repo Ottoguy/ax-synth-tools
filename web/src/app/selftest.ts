@@ -40,6 +40,13 @@ export async function runSelftest(ed: Editor) {
   ed.reset(cut(2));
   res.resetOne = [0, 1, 2, 3].map((t) => ed.get(cut(t))).join('/') === `40/${c0}/${c0}/${c0}`;
   ed.toggleLinked(0, false); ed.toggleLinked(2, false);
+  // 3b. 'Same as L': ticking copies Wave L to R, then R follows L; an undo back to R ≠ L unticks it
+  const wv = (s: string) => `fm.pat.tone[1].waveNumber${s}`;
+  ed.set(wv('L'), 5); await wait(1100);
+  ed.setSameWave(1, true); const toR = ed.get(wv('R')) === 5;
+  ed.set(wv('L'), 9); const follows = ed.get(wv('R')) === 9; await wait(1100);
+  ed.undo(); ed.undo();
+  res.sameAsL = toR && follows && ed.get(wv('R')) !== ed.get(wv('L')) && !ed.sameWave().has(1);
   // 4. undo / redo
   const lvl = 'fm.pat.common.patchLevel', l0 = ed.get(lvl);
   ed.set(lvl, 50); await wait(1100); // a new undo step (drags within 1 s merge)

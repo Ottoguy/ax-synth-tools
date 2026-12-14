@@ -18,28 +18,20 @@ import { openHelp } from './help';
   template: `
     @if (!bare()) { <span class="name"><span>{{ label() }}</span><button class="qbtn" [matTooltip]="tip()" matTooltipClass="ax-tip" (click)="help($event)" [attr.aria-label]="'Help: ' + label()">?</button></span> }
     @if (twoStep()) {
-      <!-- MFX type in two steps (user 2026-12-14): the category first (sends nothing), then the type in it -->
+      <!-- MFX type and waves in two steps (user 2026-12-14): the category first (sends nothing), then the item in it -->
       <div class="two">
-        <mat-select [panelWidth]="null" [value]="cat()" (selectionChange)="chooseCat($event.value, sel2)" [attr.aria-label]="label() + ' category'" panelClass="ax-panel">
+        <mat-select [panelWidth]="null" [disabled]="off()" [value]="cat()" (selectionChange)="chooseCat($event.value, sel2)" [attr.aria-label]="label() + ' category'" panelClass="ax-panel">
           @for (g of groups(); track g.name) { <mat-option [value]="g.name">{{ g.name }}@if (!through(g)) { ({{ g.items.length }})}</mat-option> }
         </mat-select>
-        <mat-select #sel2 [panelWidth]="null" [disabled]="through(catGroup())" [value]="value()" placeholder="Choose a type…" (selectionChange)="pick($event.value, sel2)" [attr.aria-label]="label()" panelClass="ax-panel">
+        <mat-select #sel2 [panelWidth]="null" [disabled]="off() || through(catGroup())" [value]="value()" [placeholder]="p().control === 'wave' ? 'Choose a wave…' : 'Choose a type…'" (selectionChange)="pick($event.value, sel2)" [attr.aria-label]="label()" panelClass="ax-panel">
           @for (o of catItems(); track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }
         </mat-select>
       </div>
     } @else if (select()) {
       <mat-select #sel [value]="value()" (selectionChange)="pick($event.value, sel)" [attr.aria-label]="label()" panelClass="ax-panel">
-        @if (groups(); as g) {
-          @for (grp of g; track grp.name) {
-            <mat-optgroup [label]="grp.name">
-              @for (o of grp.items; track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }
-            </mat-optgroup>
-          }
-        } @else {
-          @for (o of plain(); track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }
-          @for (grp of extra(); track grp.name) {
-            <mat-optgroup [label]="grp.name">@for (o of grp.items; track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }</mat-optgroup>
-          }
+        @for (o of plain(); track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }
+        @for (grp of extra(); track grp.name) {
+          <mat-optgroup [label]="grp.name">@for (o of grp.items; track o[0]) { <mat-option [value]="o[0]">{{ o[1] }}</mat-option> }</mat-optgroup>
         }
       </mat-select>
     } @else {
@@ -72,6 +64,7 @@ export class Setting {
   readonly ed = inject(Editor);
   readonly path = input.required<string>();
   readonly bare = input(false);
+  readonly off = input(false);                            // greyed out (Wave R while 'Same as L' is ticked)
   readonly name = input<string>('');                     // a different on-screen name (Controllers: "Target 1")
   readonly list = input<(() => any[]) | null>(null);      // a different value list; a 3rd item names an option group
   readonly p = computed(() => this.ed.model.params[this.path()]);
@@ -100,14 +93,14 @@ export class Setting {
     if (!g.items.some((x: any) => x.values.includes(v))) out.unshift({ name: '', items: [[v, text.get(v) ?? String(v)]] }); // e.g. OFF
     return out;
   });
-  // MFX type: category, then type; the chosen category holds only until the value changes (a pick, undo, Load…)
-  readonly twoStep = computed(() => this.p().control === 'effectType' && effectKindOf(this.ed.model, this.path()) === 'mfx');
+  // MFX type and waves: category, then item; the chosen category holds only until the value changes (a pick, undo, Load…)
+  readonly twoStep = computed(() => pickerGroups(this.ed.model, this.path()) !== null);
   readonly catSel = signal<{ v: number; name: string } | null>(null);
   readonly cat = computed(() => { const s = this.catSel(), v = this.value(); return s && s.v === v ? s.name : this.groups()?.find((g: any) => g.items.some((o: any) => o[0] === v))?.name ?? ''; });
   readonly catGroup = computed(() => this.groups()?.find((g: any) => g.name === this.cat()));
   readonly catItems = computed(() => this.catGroup()?.items ?? []);
-  through(g: any) { return g?.items.length === 1 && g.items[0][0] === 0; } // 'No effect (THROUGH)': nothing to choose
-  // a category change sends nothing, except 'No effect', which is its one type
+  through(g: any) { return g?.items.length === 1 && g.items[0][0] === 0; } // 'No effect (THROUGH)' / 'OFF (no wave)': nothing to choose
+  // a category change sends nothing, except 'No effect' / wave OFF, its one item
   chooseCat(name: string, sel: { value: any }) {
     const g = this.groups()?.find((x: any) => x.name === name);
     if (this.through(g)) { if (this.value() !== 0) this.pick(0, sel); } else this.catSel.set({ v: this.value(), name });

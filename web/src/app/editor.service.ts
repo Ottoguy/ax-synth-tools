@@ -16,6 +16,7 @@ export class Editor {
   readonly verify = signal<{ text: string; kind: string } | null>(null);
   readonly logLines = signal<string[]>([]);
   readonly linked = signal<Set<number>>(new Set());
+  readonly sameWave = signal<Set<number>>(new Set()); // tones whose Wave R follows Wave L ('Same as L'; UI only, user 2026-12-14)
   readonly effectView = signal('mfx'); // the Effects tab's unit (MFX / Chorus/Delay / Reverb), shared so Changes can jump to it
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
@@ -121,6 +122,7 @@ export class Editor {
       } else {
         const changes = this.patch.setLinked(path, value, [...this.linked()]);
         changes.forEach((c: any) => this.transmit(c));
+        this.followL();
       }
       this.bump();
       this.last.set(`${this.tag(path)}${labelOf(p)} = ${this.shown(path, value)}${this.sentNote()}${this.firstTip()}`);
@@ -137,7 +139,7 @@ export class Editor {
         this.dropPending(p.block);
         const [block, type] = this.patch.restoreEffect(kind, this.original);
         this.sendNow(block.address, block.data); this.sendNow(type.address, type.data);
-      } else this.transmit(this.patch.set(path, this.original.get(path), false));
+      } else { this.transmit(this.patch.set(path, this.original.get(path), false)); this.followL(); }
       this.bump();
     } catch (e) { this.fail(e); }
   }
@@ -147,6 +149,16 @@ export class Editor {
     const ts = this.linked().has(t) && this.linked().size > 1 ? [...this.linked()].sort() : [t];
     return `Tone${ts.length > 1 ? 's' : ''} ${ts.map((x) => x + 1).join(' + ')} · `;
   }
+  private wave = (t: number, s: 'L' | 'R') => `fm.pat.tone[${t}].waveNumber${s}`;
+  private sameLR = (t: number) => this.patch.get(this.wave(t, 'L')) === this.patch.get(this.wave(t, 'R'));
+  private followL() { for (const t of this.sameWave()) if (!this.sameLR(t)) this.patch.setWave(this.wave(t, 'R'), this.patch.get(this.wave(t, 'L'))).forEach((c: any) => this.transmit(c)); }
+  setSameWave(t: number, on: boolean) {
+    this.sameWave.update((s) => { const n = new Set(s); on ? n.add(t) : n.delete(t); return n; });
+    if (!on || this.sameLR(t)) return;
+    try { this.remember(null); this.followL(); this.bump(); this.last.set(`Tone ${t + 1} · Wave R = Wave L${this.sentNote()}`); } catch (e) { this.fail(e); }
+  }
+  // after an undo or a new sound the box stays ticked only where R still equals L
+  private keepSame(all = false) { this.sameWave.set(new Set([0, 1, 2, 3].filter((t) => (all || this.sameWave().has(t)) && this.sameLR(t)))); }
   toggleLinked(t: number, on: boolean) {
     this.linked.update((s) => { const n = new Set(s); on ? n.add(t) : n.delete(t); return n; });
   }
@@ -177,6 +189,7 @@ export class Editor {
     }
     this.patch = prev;
     this.lastStep = { key: null, t: 0 };
+    this.keepSame();
     this.bump(); this.history();
     this.last.set(`${what}${named}${this.sentNote()}`);
   }
@@ -188,6 +201,7 @@ export class Editor {
     this.undoStack = []; this.redoStack = [];
     this.lastStep = { key: null, t: 0 };
     this.verify.set(null);
+    this.keepSame(true);
     this.history(); this.bump();
   }
   copyTone(from: number, to: number) {

@@ -114,6 +114,7 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .cell.sel .setting { outline: 1px dashed var(--mat-sys-on-surface); }
 .cell.off, .shape.off, .pair.off { opacity: .5; }
 .cell.off:hover, .cell.off:focus-within { opacity: 1; }
+.cell .samel { display: block; margin: 2px 0 -4px; font-size: var(--fs-xs, 12px); } /* Wave R: Same as L */
 /* columns 2 and 4 on a faint band, so the tones read as columns */
 .trow > :nth-child(3), .trow > :nth-child(5) { position: relative; }
 /* stage hues: drawings, a square before the heading, a dot on the Jump-to button; never decoration away from its stage */
@@ -320,7 +321,7 @@ ol.keep li { margin-bottom: 6px; }
 .fxtop > .side .grid { grid-template-columns: 1fr; }
 @media (max-width: 1199px) { .fxtop { grid-template-columns: 1fr; } .fxtop > .side { order: 0; } }
 .fxtop > .side h2 { font-size: 16px; }
-.setting .two { display: grid; gap: 4px; min-width: 0; padding: 4px 0; } /* MFX type: category above type */
+.setting .two { display: grid; gap: 4px; min-width: 0; padding: 4px 0; } /* MFX type, waves: category above item */
 /* MFX control on Controllers: one column per control, filled top to bottom */
 .grid.bycols { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; }
 @media (max-width: 1199px) { .grid.bycols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; } }

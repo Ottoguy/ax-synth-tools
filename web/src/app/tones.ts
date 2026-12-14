@@ -72,7 +72,10 @@ const TONES = [0, 1, 2, 3];
               <div class="trow" [class.expert]="!r.simple"><span class="rowname"><span>{{ r.label }}</span><button class="qbtn" [matTooltip]="r.tip" matTooltipClass="ax-tip" (click)="help($event, r.path)" [attr.aria-label]="'Help: ' + r.label">?</button></span>
                 @for (t of tones; track t) {
                   <div class="cell" [class.pair]="!!r.twin" [class.off]="!on()[t]" [class.sel]="ed.linked().has(t)">
-                    <ax-setting [path]="at(r.path, t)" [bare]="true" />
+                    @if (r.waveR) {
+                      <mat-checkbox class="samel" [checked]="ed.sameWave().has(t)" (change)="ed.setSameWave(t, $event.checked)">Same as L</mat-checkbox>
+                    }
+                    <ax-setting [path]="at(r.path, t)" [bare]="true" [off]="r.waveR && ed.sameWave().has(t)" />
                     @if (r.twin) { <ax-setting [path]="at(r.twin, t)" [bare]="true" /> }
                   </div>
                 }
@@ -95,7 +98,7 @@ export class Tones {
     const rows = s.params.map((path: string) => ({ path, p: this.ed.model.params[path] }))
       .filter(({ path, p }: any) => p && !p.hidden && p.control !== 'text' && !(pair && path.endsWith('[1]')))
       .map(({ path, p }: any) => ({
-        path, simple: !!p.simple, tip: `${p.label}\n\n${p.help}`,
+        path, simple: !!p.simple, waveR: path.endsWith('waveNumberR'), tip: `${p.label}\n\n${p.help}`,
         twin: pair && path.endsWith('[0]') ? path.replace(/\[0\]$/, '[1]') : null,
         label: pair && path.endsWith('[0]') ? labelOf(p).replace(/ 1$/, '') : labelOf(p),
       }));
