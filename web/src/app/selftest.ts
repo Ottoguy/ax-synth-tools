@@ -112,6 +112,10 @@ export async function runSelftest(ed: Editor) {
   res.jumpTo = j1 && j2 && j2v && j3;
   res.jumpMatrixSwitch = await landed(jumps[2][0]);
   res.jumpBend = await landed(jumps[3][0]) && location.hash === '#controllers'; // pitch bend: on the Ribbon card
+  // 9g. a diagram value shows where it's set: Reverb's level -> the panel switches to Reverb and the setting blinks
+  location.hash = 'effects'; await wait(400); ed.effectView.set('mfx'); await wait(100);
+  (document.querySelector('.diagwrap [data-edit="revLevel"]') as HTMLElement | null)?.dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(400);
+  res.diagramBlink = ed.effectView() === 'reverb' && !!document.querySelector('ax-setting.blink[data-path="fm.pat.rev.reverbLevel"]');
   ed.revertAll(); await wait(1200);
   // 10. guard: every DT1 hit the Temporary Patch or the chosen slot, nothing else
   const slot = userPatchAddress(STORE_SLOT);

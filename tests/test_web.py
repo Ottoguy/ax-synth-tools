@@ -933,7 +933,7 @@ const Effects = new Function("inject", "signal", "computed", "Editor", "DomSanit
 const out = { bad: [], n: { svg: 0, edge: 0, note: 0 } };
 // layout-free form of a diagram: coordinates, box kinds ('tone', 'fx', 'out'), the selected box, keyboard attributes and the box tooltip wording dropped
 const shape = (svg) => svg.replace(/ (x|y|width|height|rx|d|viewBox)="[^"]*"/g, "").replace(/class="node (tone|fx|out) /g, 'class="node ')
-  .replace(/ sel"/g, '"').replace(/ (tabindex|role|aria-pressed|data-tone)="[^"]*"/g, "").replace(/<title>Show these settings (below|in the framed panel)<\/title>/g, "<title>settings</title>")
+  .replace(/ sel"/g, '"').replace(/ (tabindex|role|aria-pressed|data-tone)="[^"]*"/g, "").replace(/<title>Show these settings (below|in the framed panel)<\/title>/g, "<title>settings</title>").replace(/<title>Click to see where it's set<\/title>/g, "<title>Click to change</title>")
   // web only (user 2026-12-14): tone colours, and the tones' chorus/reverb sends as one coloured line per tone (<g class="sends">)
   // instead of app.js's bracket + one arrow each; their labels stay and are compared
   // (app.js's send arrows first, while web's still sit behind its </g>; then the group, the bracket, the colours)

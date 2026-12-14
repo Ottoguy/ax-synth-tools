@@ -17,7 +17,7 @@ export function diagram(model, patch, sp, effectView) {
   // the value is to its maximum (levels and sends are 0..127). Solid ink = sound flows.
   const MAXV = 127;
   const width = (v) => (v > 0 ? 1.2 + 5.3 * Math.min(1, v / MAXV) : 1.2);
-  const label = (x, y, text, key, on = false, anchor = "middle", tip = "Click to change") =>
+  const label = (x, y, text, key, on = false, anchor = "middle", tip = "Click to see where it's set") =>
     `<text x="${x}" y="${y}" style="text-anchor:${anchor}" class="e ${on ? "on" : ""}${key ? " link" : ""}"${key ? ` data-edit="${key}" tabindex="0" role="button"` : ""}>` +
     `${key ? `<title>${esc(tip)}</title>` : ""}${esc(text)}</text>`;
   // tone: a tone's own arrow, drawn in its colour (--tone1..4, user 2026-12-14; set in style: var() in an SVG stroke attribute isn't resolved)

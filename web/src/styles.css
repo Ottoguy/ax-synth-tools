@@ -228,8 +228,10 @@ button.danger:not(:disabled) { background: var(--mat-sys-error); color: var(--ma
 .diagram .node.fx.sel rect { fill: var(--mat-sys-tertiary); stroke: var(--mat-sys-tertiary); stroke-width: 4; stroke-dasharray: none; }
 .diagram .node.fx.sel text { fill: var(--mat-sys-on-tertiary); }
 .diagram .node.link:focus { outline: none; } .diagram .node.link:focus-visible rect { stroke: var(--mat-sys-on-surface); stroke-width: 3; }
-.edgeedit { position: relative; padding: 8px 36px 8px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
-.edgeedit .close { position: absolute; right: 0; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--mat-sys-outline); background: none; color: inherit; cursor: pointer; }
+/* a diagram value's settings, after a click on it (effects.ts show): 5 pulses, 2.5 s; a steady ring without motion */
+.setting.blink { animation: blink .5s ease-in-out 5 alternate; }
+@keyframes blink { to { box-shadow: 0 0 0 3px var(--mat-sys-tertiary); background-color: color-mix(in srgb, var(--mat-sys-tertiary) 20%, var(--mat-sys-surface-container-lowest)); } }
+@media (prefers-reduced-motion: reduce) { .setting.blink { animation: none; box-shadow: 0 0 0 3px var(--mat-sys-tertiary); } }
 
 ul.routing { list-style: none; padding: 0; margin: 0 0 8px; }
 ul.routing li.warn { color: var(--mat-sys-error); font-weight: 600; }
@@ -324,7 +326,6 @@ button.undo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; s
   .tabrow .mat-mdc-tab-link { padding: 0 10px; min-width: 0; }
 }
 .mat-mdc-tab-link.warn::after { content: "⚠"; margin-left: 4px; color: var(--mat-sys-error); }
-.edgeedit .setting.inactive { opacity: .55; } .edgeedit .hint { font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 
 /* Changes: plain table, setting names jump to the setting (changes.ts) */
 table.changes { border-collapse: collapse; width: 100%; max-width: 1100px; }
