@@ -35,10 +35,33 @@ header { position: sticky; top: 0; z-index: 10; }
   background: linear-gradient(90deg, transparent, #ff4fd8 15%, #ff9a3c 50%, #00e5ff 85%, transparent); box-shadow: 0 0 8px rgba(255, 79, 216, .7); }
 @media (prefers-reduced-motion: no-preference) { .logo .ed { animation: neon 6s steps(1) infinite; } }
 @keyframes neon { 0%, 93%, 96%, 100% { opacity: 1; } 94%, 97% { opacity: .45; } } /* a rare neon flicker */
+/* synthwave header (user 2026-12-14, to match the logo): a night sky over a magenta horizon glow, a faint perspective grid,
+   a neon horizon line under it; the controls keep plain readable text, with neon outlines and a glow on hover/focus only */
+.bar.mat-toolbar { position: relative; isolation: isolate; overflow: hidden;
+  background: radial-gradient(ellipse 60% 140% at 10% 135%, rgb(255 79 216 / .38), transparent 60%),
+    radial-gradient(ellipse 50% 120% at 95% 140%, rgb(0 229 255 / .18), transparent 60%),
+    linear-gradient(180deg, #0c0a1f 0%, #170f33 55%, #261040 100%); }
+.bar.mat-toolbar::before { content: ""; position: absolute; z-index: -1; left: -40%; right: -40%; bottom: 0; height: 70%; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgb(255 79 216 / .55) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(0deg, rgb(255 79 216 / .55) 0 1px, transparent 1px 14px);
+  transform: perspective(90px) rotateX(48deg); transform-origin: 50% 100%; opacity: .32;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 90%); mask-image: linear-gradient(to top, #000, transparent 90%); }
+.bar.mat-toolbar::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, #ff4fd8, #ff9a3c 35%, #ffe066 50%, #00e5ff 75%, #7a5cff); box-shadow: 0 0 10px rgb(255 79 216 / .7), 0 0 18px rgb(0 229 255 / .35); }
+.bar .sep { background: linear-gradient(180deg, transparent, rgb(255 79 216 / .7), rgb(0 229 255 / .7), transparent); }
+.bar .mat-mdc-outlined-button:not(:disabled) { --mat-button-outlined-outline-color: rgb(94 248 255 / .5); --mat-button-outlined-label-text-color: #eefcff;
+  transition: box-shadow 140ms, border-color 140ms; }
+.bar .mat-mdc-outlined-button:not(:disabled):is(:hover, :focus-visible) { border-color: #5ff8ff; box-shadow: 0 0 10px rgb(0 229 255 / .5), inset 0 0 8px rgb(0 229 255 / .2); }
+.bar .connect:not(:disabled) { background-image: linear-gradient(90deg, #ff4fd8, #ff8a4c); --mat-button-filled-label-text-color: #1a0b2e;
+  font-weight: 700; box-shadow: 0 0 12px rgb(255 79 216 / .55); }
+.bar .connect:not(:disabled):is(:hover, :focus-visible) { box-shadow: 0 0 18px rgb(255 79 216 / .85), 0 0 4px #fff; }
+.bar.mat-toolbar mat-select.slot { background: rgb(12 8 32 / .72); border: 1px solid rgb(255 79 216 / .5); }
+.bar .status { background: rgb(12 8 32 / .6); border-color: rgb(255 255 255 / .18); color: #c9c3e6; }
+.bar .status.on { color: #5ff8ff; border-color: rgb(94 248 255 / .7); box-shadow: 0 0 8px rgb(0 229 255 / .45); background: rgb(0 40 60 / .5); }
 .bar .sep { flex: 0 0 1px; align-self: stretch; margin: 6px 6px; background: var(--mat-sys-outline-variant); }
-.bar .name { font: 600 15px Archivo, sans-serif; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container-high);
-  border: 1px solid var(--mat-sys-outline); border-radius: var(--r); padding: 6px 10px; width: 150px; }
-.bar .name:focus-visible { outline: 2px solid var(--mat-sys-tertiary); outline-offset: 1px; }
+.bar .name { font: 600 15px Archivo, sans-serif; color: #f4f0ff; background: rgb(12 8 32 / .72);
+  border: 1px solid rgb(255 79 216 / .5); border-radius: var(--r); padding: 6px 10px; width: 150px; }
+.bar .name:focus-visible { outline: 2px solid #5ff8ff; outline-offset: 1px; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
 .status { font: 600 12px var(--mat-sys-body-small-font, inherit); padding: 5px 12px; border-radius: 999px; white-space: nowrap;
   background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); border: 1px solid var(--mat-sys-outline-variant); }
 .status.on { background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
