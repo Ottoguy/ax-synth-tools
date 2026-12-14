@@ -2,7 +2,7 @@
 :root {
   /* the one signal colour: a changed setting (Material tertiary = signal blue) */
   --changed: var(--mat-sys-tertiary);
-  /* stage hues, used only for the live shape drawings */
+  /* stage hues: one per part of the sound (pitch, filter, amp, LFO, effects), on its headings, Jump-to buttons and drawings */
   --st-pitch: light-dark(#4a74c0, #8eaee8); --st-filter: light-dark(#3d8a5c, #7cc79a); --st-amp: light-dark(#76689f, #b2a6dc);
   --st-lfo: light-dark(#2f8593, #73c3cf); --st-fx: light-dark(#a35d80, #dc9dbd);
 }
@@ -116,9 +116,16 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .cell.off:hover, .cell.off:focus-within { opacity: 1; }
 /* columns 2 and 4 on a faint band, so the tones read as columns */
 .trow > :nth-child(3), .trow > :nth-child(5) { position: relative; }
-/* live drawings: the only place the stage hues appear */
+/* stage hues: drawings, a square before the heading, a dot on the Jump-to button; never decoration away from its stage */
 [data-stage="pitch"] { --hue: var(--st-pitch); } [data-stage="filter"] { --hue: var(--st-filter); } [data-stage="amp"] { --hue: var(--st-amp); }
-[data-stage="lfo"] { --hue: var(--st-lfo); }
+[data-stage="lfo"] { --hue: var(--st-lfo); } [data-stage="fx"] { --hue: var(--st-fx); }
+.sec[data-stage] h2::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--hue); margin-right: 6px; align-self: center; }
+.tsec[data-stage] h2::before { align-self: flex-start; margin-top: .45em; }
+.jump button[data-stage]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hue); margin-right: 6px; vertical-align: 1px; }
+/* the Changes count: in the changed colour once something differs */
+.tabs .count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 12px; line-height: 18px; text-align: center;
+  background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+.tabs .count.some { background: var(--changed); color: var(--mat-sys-on-tertiary); font-weight: 700; }
 .shape { padding: 4px 6px; border-radius: var(--r); background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); min-width: 0; }
 .shape svg { display: block; width: 100%; height: 46px; overflow: visible; }
 .shape.pair svg { height: 40px; }
@@ -293,3 +300,6 @@ ol.keep li { margin-bottom: 6px; }
 .tsec h2 .aka { display: block; margin-top: 2px; font: 500 12px/1.3 'Segoe UI', sans-serif; color: var(--mat-sys-on-surface-variant); }
 .tsec > .lab h2 { flex-wrap: wrap; } .tsec h2 .aka { flex: 0 0 100%; order: 3; } /* Roland's name on its own line under the title and "?" */
 .tsec .xbtn { white-space: nowrap; }
+.routingbox .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.routingbox .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.logbtns { display: flex; gap: 8px; margin: 0 0 8px; }

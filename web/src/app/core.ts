@@ -38,9 +38,11 @@ export const TONE_JUMP: Record<string, string> = {
   'tone.tvf_env': 'Filter env', 'tone.tva': 'Amp', 'tone.tva_env': 'Amp env', 'tone.output': 'Outputs', 'tone.lfo': 'LFOs',
   'tone.step_lfo': 'Step LFO', 'tone.control_sw': 'Control',
 };
-// stage of a section: only the shape drawings use its hue now (graphite redesign 2026-12-13)
+// stage of a section (app.js STAGE): its hue marks the heading, its Jump-to button and its shape drawings
 export const STAGE: Record<string, string> = {
-  'tone.pitch_env': 'pitch', 'tone.tvf': 'filter', 'tone.tvf_env': 'filter', 'tone.tva_env': 'amp', 'tone.lfo': 'lfo',
+  'tone.wg': 'pitch', 'tone.delay': 'pitch', 'tone.pitch_env': 'pitch', 'common.bend': 'pitch', 'common.portamento': 'pitch',
+  'tone.tvf': 'filter', 'tone.tvf_env': 'filter', 'tone.tva': 'amp', 'tone.tva_env': 'amp',
+  'tone.lfo': 'lfo', 'tone.step_lfo': 'lfo', 'tone.output': 'fx',
 };
 
 // ---- value lists ----

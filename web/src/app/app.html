@@ -7,7 +7,8 @@
     <span class="sep"></span>
     <input class="name" [value]="name()" (change)="rename($event)" maxlength="12" aria-label="Sound name" />
     <span class="sep"></span>
-    <mat-select class="slot" [value]="slot()" (selectionChange)="slot.set($event.value)" aria-label="Stored sound to load" panelClass="ax-panel">
+    <mat-select class="slot" [value]="slot()" (selectionChange)="slot.set($event.value)" aria-label="Stored sound to load" panelClass="ax-panel"
+      matTooltip="The 256 memory slots, with Roland's factory names (a slot may hold another sound: Load shows what's really there)">
       @for (g of slotGroups; track g.label) {
         <mat-optgroup [label]="g.label">@for (f of g.slots; track f.n) { <mat-option [value]="f.n">{{ f.slot }}  {{ f.name }}</mat-option> }</mat-optgroup>
       }
@@ -25,7 +26,7 @@
       @for (t of tabs; track t.id) {
         <a mat-tab-link [active]="tab() === t.id" (click)="show(t.id)" [class]="'g-' + t.group" [class.gstart]="$index > 0 && tabs[$index - 1].group !== t.group"
            [class.warn]="t.id === 'effects' && ed.routeWarn()" [attr.title]="t.id === 'effects' && ed.routeWarn() ? 'An effect is set up but can\'t be heard: see the warnings on the Effects tab' : null">
-          @if (t.short) { <span class="long">{{ t.title }}</span><span class="short">{{ t.short }}</span> } @else { {{ t.title }} }@if (t.id === 'changes') { ({{ ed.changes().length }}) }
+          @if (t.short) { <span class="long">{{ t.title }}</span><span class="short">{{ t.short }}</span> } @else { {{ t.title }} }@if (t.id === 'changes') { <span class="count" [class.some]="ed.changes().length">{{ ed.changes().length }}</span> }
         </a>
       }
     </nav>
@@ -52,11 +53,12 @@
           } @else { <p class="note">Connect (or click Read) to see them.</p> }
         </section>
       }
-      @case ('log') { <section class="sec"><h2>MIDI log</h2><pre class="log">@for (l of ed.logLines(); track $index) {{{ l }}
+      @case ('log') { <section class="sec"><h2>MIDI log</h2>
+        <div class="logbtns"><button mat-stroked-button (click)="copyLog()">Copy log</button><button mat-stroked-button (click)="ed.logLines.set([])">Clear</button></div><pre class="log">@for (l of ed.logLines(); track $index) {{{ l }}
 }</pre></section> }
       @default {
         @for (s of sections(); track s.id) {
-          <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
+          <ax-section [attr.data-stage]="stage[s.id]" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
         }
         @if (tab() === 'matrix') { <ax-tones [matrix]="true" /> }
       }

@@ -33,7 +33,7 @@ const TONES = [0, 1, 2, 3];
     <div class="tonehead">
       @if (!matrix()) {
       <nav class="jump" aria-label="Tone sections">
-        @for (s of sections(); track s.id) { <button mat-stroked-button [class.here]="here() === s.id" (click)="jump(s.id)">{{ s.jump }}</button> }
+        @for (s of sections(); track s.id) { <button mat-stroked-button [class.here]="here() === s.id" [attr.data-stage]="s.stage" (click)="jump(s.id)">{{ s.jump }}</button> }
       </nav>
       }
       <div class="cols">

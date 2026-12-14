@@ -15,8 +15,9 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
   selector: 'ax-effects',
   imports: [Section, Setting],
   template: `
-    <section class="sec routingbox">
+    <section class="sec routingbox" data-stage="fx">
       <h2>Signal path</h2>
+      <p class="help">Click a box to show its settings below (a tone box opens the Tones tab); click an <u>underlined value</u> to change it right here.</p>
       @if (warnings().length) { <ul class="routing">@for (w of warnings(); track w) { <li class="warn">{{ w }}</li> }</ul> }
       <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)" (keydown.enter)="key($event)" (keydown.space)="key($event)"></div>
       @if (edited(); as e) {
@@ -25,6 +26,14 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
           @if (e.key === 'outAssign') { <p class="hint">The per-tone settings only count when the sound's OUTPUT ASSIGN is TONE.</p> }
           <button class="close" (click)="edit.set(null)" aria-label="Close">×</button></div>
       }
+      <p class="legend" aria-label="How to read the arrows">
+        <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--flow)" stroke-width="4" stroke-linecap="round"/></svg>sound flows (thicker = more)</span>
+        <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--idle)" stroke-width="1.2" stroke-dasharray="4 4"/></svg>set to 0</span>
+        <span><svg width="28" height="8" aria-hidden="true"><path d="M1 4H27" stroke="var(--idle)" stroke-width="2.5" stroke-linecap="round"/></svg>grey: no sound gets through</span>
+        <span>T1–T4 = tones 1–4</span></p>
+      <p class="help">One multi-effect, one chorus and one reverb per sound. Want a second wobble? Each tone's LFOs can add one
+        (Tones tab, LFOs: Depth TVA = tremolo, Depth pan = auto-pan, Depth pitch = vibrato), or pick a multi-effect that combines two
+        (27 Tremolo chorus, 66–77).</p>
     </section>
     @if (offNote()) { <p class="offnote">{{ offNote() }}</p> }
     @if (view() === 'chorus') {
@@ -32,7 +41,7 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
         (their panning is lost on the way in). It sends its result out in <b>stereo</b> (OUTPUT SELECT MAIN) and/or in mono to the reverb.
         Want chorus or delay on the <b>stereo</b> sound instead? The <b>MFX</b> has them too: its categories <i>Chorus &amp; flanger</i> and <i>Delay</i>.</p>
     }
-    @for (s of sections(); track s.id) { <ax-section [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''" /> }`,
+    @for (s of sections(); track s.id) { <ax-section data-stage="fx" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''" /> }`,
   host: { '(document:mousedown)': 'outside($event)', '(document:keydown.escape)': 'edit.set(null)' },
 })
 export class Effects {

@@ -78,6 +78,11 @@ export class Editor {
   get(path: string) { this.version(); return this.patch.get(path); }
   changed(path: string) { this.version(); return this.patch.get(path) !== this.original.get(path); }
   shown(path: string, raw = this.get(path)) { return display(this.model.params[path], raw, this.model.waves); }
+  // once per browser, after the first change (like app.js)
+  private firstTip() {
+    try { if (localStorage.getItem('axsynth.tip') === '1') return ''; localStorage.setItem('axsynth.tip', '1'); } catch { return ''; }
+    return '  ·  Tip: click a number to type it; Ctrl+Z undoes.';
+  }
   private sentNote() { return !this.connected() ? ' (not sent: not connected)' : !this.live() ? ' (not sent: Send changes live is off)' : ''; }
   fail(e: any) { console.error(e); this.log(`ERROR ${e.message}`); this.status.set({ text: e.message, kind: 'err' }); }
 
@@ -114,7 +119,7 @@ export class Editor {
         changes.forEach((c: any) => this.transmit(c));
       }
       this.bump();
-      this.last.set(`${this.tag(path)}${labelOf(p)} = ${this.shown(path, value)}${this.sentNote()}`);
+      this.last.set(`${this.tag(path)}${labelOf(p)} = ${this.shown(path, value)}${this.sentNote()}${this.firstTip()}`);
     } catch (e) { this.fail(e); }
   }
   // back to the value from the last Read / Load / Open / New (app.js resetOne): an effect type or member brings

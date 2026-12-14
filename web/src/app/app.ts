@@ -13,7 +13,7 @@ import { Effects } from './effects';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { confirmBox, slotGroups, StoreDialog } from './dialogs';
-import { Patch } from './core';
+import { Patch, STAGE } from './core';
 import { DomSanitizer } from '@angular/platform-browser';
 
 type Tab = { id: string; title: string; short?: string; group: string }; // group: a CSS class (each group has its own look)
@@ -35,10 +35,12 @@ const tabOf = () => (TABS.some((t) => t.id === location.hash.slice(1)) ? locatio
 export class App {
   readonly ed = inject(Editor);
   readonly tabs = TABS;
+  readonly stage = STAGE;
   readonly tab = signal(tabOf());
   private dialog = inject(MatDialog);
   readonly slotGroups = slotGroups(this.ed.model);
   readonly slot = signal(0);
+  copyLog() { navigator.clipboard.writeText(this.ed.logLines().join('\n')).catch((e) => this.ed.fail(e)); }
   tipOff(tip: string) { return this.ed.connected() ? tip : `${tip}\n\nConnect the synth first.`; }
   private ask(title: string, text: string, ok: string) { return confirmBox(this.dialog, title, text + this.ed.unsavedNote(), ok); }
   async read() { if (!this.ed.unsaved() || await this.ask("Read the synth's current sound?", 'This replaces what you see here with the sound playing on the synth.', 'Read')) this.ed.read(); }
