@@ -5,19 +5,21 @@ import { Section } from './section';
 import { Setting } from './setting';
 import { signalPath, labelOf, toneOf } from './core';
 import { diagram, edgePaths } from './diagram';
+import { Tones } from './tones';
 
 export const VIEW: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.mfx_control': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
 const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus', 'fx.reverb': 'reverb' };
 
-// Effects tab: the signal-path diagram; clicking MFX / Chorus/Delay / Reverb picks the one effect view shown,
-// an underlined value opens its settings under the diagram, a tone box opens the Tones tab.
+// Effects tab: the signal-path diagram, the tones' outputs and sends (one column per tone), then every effect's settings
+// (user 2026-12-14: all at once); clicking MFX / Chorus/Delay / Reverb scrolls to its settings, an underlined value
+// opens its settings under the diagram, a tone box opens the Tones tab.
 @Component({
   selector: 'ax-effects',
-  imports: [Section, Setting],
+  imports: [Section, Setting, Tones],
   template: `
     <section class="sec routingbox" data-stage="fx">
       <h2>Signal path</h2>
-      <p class="help">Click a box to show its settings below (a tone box opens the Tones tab); click an <u>underlined value</u> to change it right here.</p>
+      <p class="help">Click a box to go to its settings below (a tone box opens the Tones tab); click an <u>underlined value</u> to change it right here.</p>
       @if (warnings().length) { <ul class="routing">@for (w of warnings(); track w) { <li class="warn">{{ w }}</li> }</ul> }
       <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)" (keydown.enter)="key($event)" (keydown.space)="key($event)"></div>
       @if (edited(); as e) {
@@ -35,13 +37,17 @@ const MEMBERS: Record<string, string> = { 'fx.mfx': 'mfx', 'fx.chorus': 'chorus'
         (Tones tab, LFOs: Depth TVA = tremolo, Depth pan = auto-pan, Depth pitch = vibrato), or pick a multi-effect that combines two
         (27 Tremolo chorus, 66–77).</p>
     </section>
-    @if (offNote()) { <p class="offnote">{{ offNote() }}</p> }
-    @if (view() === 'chorus') {
-      <p class="note"><b>Mono in, stereo out.</b> The tones always reach this Chorus/Delay unit as one <b>mono</b> mix
-        (their panning is lost on the way in). It sends its result out in <b>stereo</b> (OUTPUT SELECT MAIN) and/or in mono to the reverb.
-        Want chorus or delay on the <b>stereo</b> sound instead? The <b>MFX</b> has them too: its categories <i>Chorus &amp; flanger</i> and <i>Delay</i>.</p>
-    }
-    @for (s of sections(); track s.id) { <ax-section data-stage="fx" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''" /> }`,
+    <ax-tones [only]="['tone.output']" />
+    @for (s of sections(); track s.id) {
+      <ax-section data-stage="fx" [attr.id]="anchor(s.id)" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''">
+        @if (s.id === 'fx.chorus' || s.id === 'fx.reverb') { @if (offNotes()[unitOf(s.id)]; as n) { <p class="offnote">{{ n }}</p> } }
+        @if (s.id === 'fx.chorus') {
+          <p class="note"><b>Mono in, stereo out.</b> The tones always reach this Chorus/Delay unit as one <b>mono</b> mix
+            (their panning is lost on the way in). It sends its result out in <b>stereo</b> (OUTPUT SELECT MAIN) and/or in mono to the reverb.
+            Want chorus or delay on the <b>stereo</b> sound instead? The <b>MFX</b> has them too: its categories <i>Chorus &amp; flanger</i> and <i>Delay</i>.</p>
+        }
+      </ax-section>
+    }`,
   host: { '(document:mousedown)': 'outside($event)', '(document:keydown.escape)': 'edit.set(null)' },
 })
 export class Effects {
@@ -57,21 +63,23 @@ export class Effects {
   // like app.js: a mousedown outside the value editor (and not on another diagram value) closes it, so it never goes stale
   outside(e: Event) { const t = e.target as Element; if (this.edit() && !t.closest?.('.edgeedit, [data-edit], .cdk-overlay-container')) this.edit.set(null); }
   // the string first: an unchanged diagram keeps its DOM (focus, hover) when an unrelated setting moves
-  private readonly html = computed(() => (this.ed.version(), diagram(this.ed.model, this.ed.patch, signalPath(this.ed.patch), this.view())));
+  private readonly html = computed(() => (this.ed.version(), diagram(this.ed.model, this.ed.patch, signalPath(this.ed.patch), null))); // every unit is shown, so no box is 'selected'
   readonly svg = computed(() => this.san.bypassSecurityTrustHtml(this.html()));
   private readonly route = computed(() => this.ed.route());
-  // the effect types: the sections below change only with them (or the view), not with every edit
+  // the effect types: the sections below change only with them, not with every edit
   private readonly types = computed(() => (this.ed.version(), Object.keys(MEMBERS).map((s) => this.ed.patch.effectType(MEMBERS[s])).join()));
   readonly warnings = computed(() => this.route().filter((x) => x.level === 'warn').map((x) => x.text));
   // a chorus/reverb set to OFF while sends still feed it
-  readonly offNote = computed(() => {
-    const kind = this.view(), unit = { chorus: 'Chorus/Delay', reverb: 'Reverb' }[kind];
-    return unit && this.route().some((x) => x.unit === kind && x.offFed) ? `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.` : '';
-  });
+  readonly offNotes = computed(() => Object.fromEntries((['chorus', 'reverb'] as const).map((kind) => {
+    const unit = { chorus: 'Chorus/Delay', reverb: 'Reverb' }[kind];
+    return [kind, this.route().some((x) => x.unit === kind && x.offFed) ? `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.` : ''];
+  })) as Record<string, string>);
+  unitOf(id: string) { return VIEW[id]; }
+  anchor(id: string) { return MEMBERS[id] ? `fx-${MEMBERS[id]}` : null; }
   readonly sections = computed(() => {
     this.types();
     const pan = this.ed.model.panels.find((p: any) => p.id === 'effects');
-    return pan.sections.filter((s: any) => VIEW[s.id] === this.view())
+    return pan.sections.filter((s: any) => VIEW[s.id])
       .flatMap((s: any) => {
         const kind = MEMBERS[s.id];
         if (!kind) return [s];
@@ -92,7 +100,7 @@ export class Effects {
   click(ev: Event) {
     const t = ev.target as Element, go = t.closest('[data-go]')?.getAttribute('data-go'), key = t.closest('[data-edit]')?.getAttribute('data-edit');
     if (go === 'tones') location.hash = 'tones';
-    else if (go) { this.view.set(go); this.edit.set(null); }
+    else if (go) { this.view.set(go); this.edit.set(null); document.getElementById(`fx-${go}`)?.scrollIntoView({ behavior: 'smooth' }); }
     else if (key) this.edit.set(key);
   }
 }

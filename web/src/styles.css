@@ -120,7 +120,6 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 [data-stage="pitch"] { --hue: var(--st-pitch); } [data-stage="filter"] { --hue: var(--st-filter); } [data-stage="amp"] { --hue: var(--st-amp); }
 [data-stage="lfo"] { --hue: var(--st-lfo); } [data-stage="fx"] { --hue: var(--st-fx); }
 .sec[data-stage] h2::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--hue); margin-right: 6px; align-self: center; }
-.tsec[data-stage] h2::before { align-self: flex-start; margin-top: .45em; }
 .jump button[data-stage]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hue); margin-right: 6px; vertical-align: 1px; }
 /* the Changes count: in the changed colour once something differs */
 .tabs .count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 12px; line-height: 18px; text-align: center;
@@ -170,15 +169,18 @@ ax-controllers .grid { grid-template-columns: repeat(2, minmax(0, 520px)); }
 /* Effects signal path (diagram.ts) */
 :root { --flow: var(--mat-sys-on-surface); --idle: var(--mat-sys-outline); }
 .diagwrap svg { width: 100%; max-width: 880px; height: auto; display: block; }
-.diagram .node rect { fill: var(--mat-sys-surface-container-lowest); stroke: var(--mat-sys-outline-variant); }
-.diagram .node.on rect { stroke: var(--mat-sys-on-surface); stroke-width: 1.4; }
-.diagram .node.off { opacity: .5; }
+.diagram .node rect { fill: var(--mat-sys-surface-container-lowest); stroke: var(--mat-sys-outline-variant); stroke-width: 1.4; }
+/* bodies in their stage hue: tones = the wave (pitch), effects = fx; OUTPUT solid; OFF = dashed, no body */
+.diagram .node.tone.on rect { fill: color-mix(in srgb, var(--st-pitch) 14%, var(--mat-sys-surface-container-lowest)); stroke: var(--st-pitch); }
+.diagram .node.fx.on rect { fill: color-mix(in srgb, var(--st-fx) 16%, var(--mat-sys-surface-container-lowest)); stroke: var(--st-fx); }
+.diagram .node.out rect { fill: var(--mat-sys-on-surface); stroke: var(--mat-sys-on-surface); } .diagram .node.out text { fill: var(--mat-sys-surface); }
+.diagram .node.off rect { fill: var(--mat-sys-surface-container); stroke-dasharray: 5 4; } .diagram .node.off text { fill: var(--mat-sys-on-surface-variant); }
 .diagram text { fill: var(--mat-sys-on-surface); font: 12px 'Segoe UI', sans-serif; text-anchor: middle; }
 .diagram text.t { font: 650 13px Archivo, sans-serif; }
 .diagram text.s, .diagram text.e { fill: var(--mat-sys-on-surface-variant); }
 .diagram text.e.on { fill: var(--mat-sys-on-surface); }
 .diagram .link { cursor: pointer; } .diagram text.e.link { text-decoration: underline; font-weight: 600; }
-.diagram .node.link:hover rect { stroke-width: 2; }
+.diagram .node.link:hover rect { stroke-width: 2.4; }
 .diagram .node.sel rect { stroke: var(--mat-sys-tertiary); stroke-width: 3; }
 .edgeedit { position: relative; padding: 8px 36px 8px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
 .edgeedit .close { position: absolute; right: 0; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--mat-sys-outline); background: none; color: inherit; cursor: pointer; }
@@ -248,7 +250,7 @@ input.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--mat-sy
 #readout.left { right: auto; left: 24px; bottom: auto; }
 
 /* UI review fixes (2026-12-13, second round) */
-.diagwrap svg { max-width: 1100px; }
+.diagwrap svg { max-width: 1180px; }
 .diagram text.e { font-size: 12px; paint-order: stroke; stroke: var(--mat-sys-surface); stroke-width: 5px; stroke-linejoin: round; }
 /* clickable values: link colour instead of an underline (the halo would cut it) */
 .diagram text.e.link { text-decoration: none; fill: var(--mat-sys-tertiary); }
@@ -298,8 +300,11 @@ ol.keep li { margin-bottom: 6px; }
 /* Tones: the Jump-to button of the section you're in; Roland's section name under the plain one */
 .jump button.here { background: var(--mat-sys-on-surface); color: var(--mat-sys-surface); border-color: var(--mat-sys-on-surface); }
 .tsec h2 .aka { display: block; margin-top: 2px; font: 500 12px/1.3 'Segoe UI', sans-serif; color: var(--mat-sys-on-surface-variant); }
-.tsec > .lab h2 { flex-wrap: wrap; } .tsec h2 .aka { flex: 0 0 100%; order: 3; } /* Roland's name on its own line under the title and "?" */
+/* Tones headings flow as text, so a long title wraps under its stage square; Roland's name on its own line below */
+.tsec > .lab h2 { display: block; } .tsec > .lab h2::before { display: inline-block; vertical-align: 1px; }
+.tsec > .lab h2 .q { display: inline-grid; place-items: center; vertical-align: 2px; }
 .tsec .xbtn { white-space: nowrap; }
 .routingbox .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .routingbox .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .logbtns { display: flex; gap: 8px; margin: 0 0 8px; }
+ax-section[id^="fx-"] { scroll-margin-top: calc(var(--hdr, 110px) + 8px); } /* a diagram box scrolls its settings to just under the header */

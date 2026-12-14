@@ -10,7 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { confirmBox } from './dialogs';
 import { openHelp } from './help';
 import { expertState } from './section';
-import { labelOf, tonePath, SHAPES, STAGE, TONE_HEAD, TONE_JUMP } from './core';
+import { labelOf, tonePath, SHAPES, STAGE, TONE_HEAD, TONE_JUMP, TONE_ORDER } from './core';
 
 const TONES = [0, 1, 2, 3];
 
@@ -21,7 +21,7 @@ const TONES = [0, 1, 2, 3];
   host: { '(window:scroll)': 'mark()' },
   imports: [Setting, MatCheckboxModule, MatSlideToggleModule, MatButtonModule, MatTooltipModule],
   template: `
-    @if (!matrix()) {
+    @if (full()) {
     <div class="copybar">
       <b>Copy a tone:</b> all settings of
       <select #cf aria-label="Copy from">@for (t of tones; track t) { <option [value]="t">Tone {{ t + 1 }}</option> }</select> → to
@@ -31,7 +31,7 @@ const TONES = [0, 1, 2, 3];
     </div>
     }
     <div class="tonehead">
-      @if (!matrix()) {
+      @if (full()) {
       <nav class="jump" aria-label="Tone sections">
         @for (s of sections(); track s.id) { <button mat-stroked-button [class.here]="here() === s.id" [attr.data-stage]="s.stage" (click)="jump(s.id)">{{ s.jump }}</button> }
       </nav>
@@ -50,10 +50,11 @@ const TONES = [0, 1, 2, 3];
     @for (s of sections(); track s.id) {
       <section class="sec tsec" [id]="'tsec-' + s.id" [attr.data-stage]="s.stage">
         <div class="lab">
-          <h2>{{ s.title }}@if (s.aka) { <span class="aka">{{ s.aka }}</span> }
+          <h2>{{ s.title }}
             @if (s.help) { <button mat-icon-button class="q" [matTooltip]="s.help" matTooltipClass="ax-tip" aria-label="About this section">?</button> }
+            @if (s.aka) { <span class="aka">{{ s.aka }}</span> }
           </h2>
-          @if (s.expert && s.simple) {
+          @if (s.expert && (s.simple || !matrix())) {
             <button mat-stroked-button class="xbtn" (click)="s.x.toggle()">{{ s.x.open() ? 'Hide expert settings' : 'Show expert settings (' + s.expert + ')' }}</button>
           }
         </div>
@@ -67,7 +68,7 @@ const TONES = [0, 1, 2, 3];
             </div>
           }
           @for (r of s.rows; track r.path) {
-            @if (r.simple || s.x.open() || !s.simple) {
+            @if (r.simple || s.x.open() || (matrix() && !s.simple)) {
               <div class="trow" [class.expert]="!r.simple"><span class="rowname"><span>{{ r.label }}</span><button class="qbtn" [matTooltip]="r.tip" matTooltipClass="ax-tip" (click)="help($event, r.path)" [attr.aria-label]="'Help: ' + r.label">?</button></span>
                 @for (t of tones; track t) {
                   <div class="cell" [class.pair]="!!r.twin" [class.off]="!on()[t]" [class.sel]="ed.linked().has(t)">
@@ -87,6 +88,8 @@ export class Tones {
   private san = inject(DomSanitizer);
   readonly tones = TONES;
   readonly matrix = input(false); // the Matrix tab: only the matrix control switches, as tone columns (app.js)
+  readonly only = input<string[] | null>(null); // just these tone sections (the Effects tab: tone.output), without copy bar or Jump to
+  readonly full = computed(() => !this.matrix() && !this.only());
   private build = (s: any) => {
     const pair = s.id === 'tone.lfo';
     const rows = s.params.map((path: string) => ({ path, p: this.ed.model.params[path] }))
@@ -102,10 +105,11 @@ export class Tones {
       simple: rows.filter((r: any) => r.simple).length, expert: rows.filter((r: any) => !r.simple).length,
     };
   };
-  private toneSections = this.ed.model.panels.find((p: any) => p.tone === 0).sections.filter((s: any) => s.params.length).map(this.build);
+  private toneSections = this.ed.model.panels.find((p: any) => p.tone === 0).sections.filter((s: any) => s.params.length)
+    .sort((a: any, b: any) => TONE_ORDER.indexOf(a.id) - TONE_ORDER.indexOf(b.id)).map(this.build);
   private matrixSections = [this.build({ id: 'matrix.switches', title: 'Matrix control switches per tone', help: 'Which tones each matrix control affects.',
     params: this.ed.model.panels.find((p: any) => p.id === 'matrix').sections.find((s: any) => s.params[0]?.startsWith('fm.pat.tone[0].')).params })];
-  readonly sections = computed(() => (this.matrix() ? this.matrixSections : this.toneSections));
+  readonly sections = computed(() => { const o = this.only(); return this.matrix() ? this.matrixSections : o ? this.toneSections.filter((s: any) => o.includes(s.id)) : this.toneSections; });
   at = tonePath;
   sw = (t: number) => `fm.pat.tmt.tmtToneSwitch[${t}]`;
   readonly on = computed(() => TONES.map((t) => !!this.ed.get(this.sw(t))));

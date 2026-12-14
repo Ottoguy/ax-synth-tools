@@ -33,6 +33,9 @@ export const TONE_HEAD: Record<string, string> = {
   'tone.tvf_env': 'Filter envelope', 'tone.tva': 'Amp (volume and pan)', 'tone.tva_env': 'Amp envelope', 'tone.output': 'Outputs and effect sends',
   'tone.lfo': 'LFOs (wobble)', 'tone.step_lfo': 'Step LFO', 'tone.control_sw': 'Control switches',
 };
+// Tones tab order (user 2026-12-14): most basic and most used first, not signal-path order
+export const TONE_ORDER = ['tone.wg', 'tone.tva', 'tone.tva_env', 'tone.tvf', 'tone.tvf_env', 'tone.lfo', 'tone.output',
+  'tone.pitch_env', 'tone.delay', 'tone.step_lfo', 'tone.control_sw'];
 export const TONE_JUMP: Record<string, string> = {
   'tone.wg': 'Wave & pitch', 'tone.delay': 'Delay', 'tone.pitch_env': 'Pitch env', 'tone.tvf': 'Filter',
   'tone.tvf_env': 'Filter env', 'tone.tva': 'Amp', 'tone.tva_env': 'Amp env', 'tone.output': 'Outputs', 'tone.lfo': 'LFOs',

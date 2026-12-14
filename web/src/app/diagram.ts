@@ -1,17 +1,18 @@
-// @ts-nocheck: verbatim port of app/app.js diagram() and edgePaths() (Effects signal path)
-// The Effects signal-path SVG: tone boxes, MFX, Chorus/Delay, Reverb, OUTPUT; arrows dotted at 0, else
-// solid and thicker with the value. data-go on boxes picks the effect view; data-edit on labels opens a popover.
+// @ts-nocheck: port of app/app.js diagram() and edgePaths() (Effects signal path), same boxes, arrows and labels;
+// roomier layout and rounded, tinted boxes (user 2026-12-14). Tone boxes, MFX, Chorus/Delay, Reverb, OUTPUT; arrows
+// dotted at 0, else solid and thicker with the value. data-go on boxes scrolls to their settings; data-edit on labels opens an editor.
 import { display, signalPath } from '../../../app/patch.js';
 
 export function diagram(model, patch, sp, effectView) {
-  const W = 760, H = 172;
+  const W = 920, H = 262;
   const act = "var(--flow)", idle = "var(--idle)";
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const kind = (go) => (go === "tones" ? "tone" : go ? "fx" : "out");
   const box = (x, y, w, h, title, sub, on, go) =>
-    `<g class="node ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}"` : ""}>` +
-    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Show these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>` +
-    `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 2 : h / 2 + 4)}" class="t">${esc(title)}</text>` +
-    (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 11}" class="s">${esc(sub)}</text>` : "") + `</g>`;
+    `<g class="node ${kind(go)} ${on ? "on" : "off"}${go ? " link" : ""}${go && go === effectView ? " sel" : ""}"${go ? ` data-go="${go}"` : ""}>` +
+    `<title>${go === "tones" ? "Open the Tones tab" : go ? "Go to these settings below" : ""}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>` +
+    `<text x="${x + w / 2}" y="${y + (sub ? h / 2 - 3 : h / 2 + 5)}" class="t">${esc(title)}</text>` +
+    (sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 13}" class="s">${esc(sub)}</text>` : "") + `</g>`;
   // Arrow style: dotted only when its value is 0; otherwise solid, thicker the closer
   // the value is to its maximum (levels and sends are 0..127). Solid ink = sound flows.
   const MAXV = 127;
@@ -26,12 +27,12 @@ export function diagram(model, patch, sp, effectView) {
       `${zero ? ' stroke-dasharray="4 4"' : ""} stroke-linecap="round" marker-end="url(#${on ? "a1" : "a0"})"/>` +
       (text ? label(lx ?? mx, ly ?? (y1 + y2) / 2 - 4, text, key, on) : "");
   };
-  const tonesY = (t) => 18 + t * 38;          // tone boxes 30 high
-  const TX = 172;                               // where tone arrows start (room for "→ MFX")
-  const mfx = { x: 270, y: 60, w: 150, h: 46 };
-  const cho = { x: 490, y: 6, w: 150, h: 40 };
-  const rev = { x: 490, y: 124, w: 150, h: 40 };
-  const out = { x: 690, y: 60, w: 64, h: 46 };
+  const TH = 38, tonesY = (t) => 28 + t * 52;  // tone boxes TH high
+  const TX = 200;                               // where tone arrows start (room for "→ MFX")
+  const mfx = { x: 330, y: 98, w: 170, h: 56 };
+  const cho = { x: 600, y: 16, w: 170, h: 50 };
+  const rev = { x: 600, y: 190, w: 170, h: 50 };
+  const out = { x: 836, y: 98, w: 78, h: 56 };
   const mfxOn = sp.mfx.type !== 0;
   const choOn = sp.chorus.type !== 0 && sp.chorus.level > 0;
   const revOn = sp.reverb.type !== 0 && sp.reverb.level > 0;
@@ -41,12 +42,12 @@ export function diagram(model, patch, sp, effectView) {
   const shown = (path) => display(model.params[path], patch.get(path), model.waves);
   // where the tones go (OUTPUT ASSIGN): the sound's, and each tone's when the sound's is TONE
   const byTone = patch.get("fm.pat.common.patchOutputAssign") === 13;
-  s += label(12, 11, `sound output: ${shown("fm.pat.common.patchOutputAssign")}`, "outAssign", false, "start", "Click to change where the sound goes (OUTPUT ASSIGN)");
+  s += label(12, 14, `sound output: ${shown("fm.pat.common.patchOutputAssign")}`, "outAssign", false, "start", "Click to change where the sound goes (OUTPUT ASSIGN)");
   for (const t of sp.tones) {
-    const y = tonesY(t.tone) + 15;
-    if (byTone) s += label(130, y - 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`);
+    const y = tonesY(t.tone) + TH / 2;
+    if (byTone) s += label(146, y + 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`);
     if (t.on && t.via) s += edge(TX, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out);
-    if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 8 + t.tone * 9, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", 440, 58, undefined, t.out);
+    if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 10 + t.tone * 12, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", mfx.x + mfx.w / 2, mfx.y - 12, undefined, t.out);
   }
   const on = sp.tones.filter((t) => t.on);
   const sends = (key) => on.map((t) => `${on.length > 1 ? `T${t.tone + 1} ` : `Tone ${t.tone + 1} send `}${t[key]}`).join(" · ");
@@ -55,20 +56,20 @@ export function diagram(model, patch, sp, effectView) {
   const maxRev = Math.max(0, ...on.map((t) => t.rev));
   const anyCho = maxCho > 0, anyRev = maxRev > 0;
   // the tones' sends leave from a bracket joining all four tones, so no single tone looks like the source (critique F21)
-  const busTop = tonesY(0) + 15, busBot = tonesY(3) + 15;
+  const busTop = tonesY(0) + TH / 2, busBot = tonesY(3) + TH / 2;
   if (on.length) s += `<path d="M${TX},${busTop} V${busBot}" stroke="${act}" stroke-width="1.2" fill="none"/>`;
-  s += edge(TX, busTop, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 330, 16, "toneCho", maxCho);
-  s += edge(TX, busBot, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 330, 168, "toneRev", maxRev);
+  s += edge(TX, busTop, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 415, 20, "toneCho", maxCho);
+  s += edge(TX, busBot, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 415, 254, "toneRev", maxRev);
   const mfxLive = on.some((t) => t.via);
-  s += edge(mfx.x + mfx.w, mfx.y + 23, out.x, out.y + 23, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 520, 79, "mfxOut", sp.mfx.out);
-  s += edge(mfx.x + mfx.w, mfx.y + 6, cho.x, cho.y + 30, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 452, 48, "mfxCho", sp.mfx.cho);
-  s += edge(mfx.x + mfx.w, mfx.y + 40, rev.x, rev.y + 10, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 452, 128, "mfxRev", sp.mfx.rev);
+  s += edge(mfx.x + mfx.w, mfx.y + 28, out.x, out.y + 28, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 560, 120, "mfxOut", sp.mfx.out);
+  s += edge(mfx.x + mfx.w, mfx.y + 10, cho.x, cho.y + 36, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 530, 72, "mfxCho", sp.mfx.cho);
+  s += edge(mfx.x + mfx.w, mfx.y + 46, rev.x, rev.y + 14, mfxLive && sp.mfx.rev > 0 && revOn, `send ${sp.mfx.rev}`, 530, 190, "mfxRev", sp.mfx.rev);
   const choFed = choOn && (anyCho || (mfxLive && sp.mfx.cho > 0));
-  s += edge(cho.x + cho.w, cho.y + 20, out.x, out.y + 10, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 668, 30, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
-  s += edge(cho.x + 75, cho.y + cho.h, rev.x + 75, rev.y, choFed && sp.chorus.toReverb && revOn, `to reverb: ${sp.chorus.toReverb ? "yes" : "no"} (output ${shown("fm.pat.cho.chorusOutputSelect")})`, cho.x + 84, 110, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
-  s += edge(rev.x + rev.w, rev.y + 20, out.x, out.y + 38, revOn, `level ${sp.reverb.level}`, 668, 150, "revLevel", sp.reverb.level);
+  s += edge(cho.x + cho.w, cho.y + 25, out.x, out.y + 12, choFed && sp.chorus.toMain, `level ${sp.chorus.level}`, 808, 32, "choLevel", sp.chorus.toMain ? sp.chorus.level : 0);
+  s += edge(cho.x + 85, cho.y + cho.h, rev.x + 85, rev.y, choFed && sp.chorus.toReverb && revOn, `to reverb: ${sp.chorus.toReverb ? "yes" : "no"} (output ${shown("fm.pat.cho.chorusOutputSelect")})`, cho.x + 85, 168, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
+  s += edge(rev.x + rev.w, rev.y + 25, out.x, out.y + 44, revOn, `level ${sp.reverb.level}`, 808, 236, "revLevel", sp.reverb.level);
   for (const t of sp.tones) {
-    s += box(12, tonesY(t.tone), 112, 30, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
+    s += box(12, tonesY(t.tone), 128, TH, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
   }
   s += box(mfx.x, mfx.y, mfx.w, mfx.h, "MFX", sp.mfx.type ? sp.mfx.name : "THROUGH (no effect)", mfxOn, "mfx");
   s += box(cho.x, cho.y, cho.w, cho.h, "Chorus/Delay", sp.chorus.type ? sp.chorus.name : "OFF", choOn, "chorus");

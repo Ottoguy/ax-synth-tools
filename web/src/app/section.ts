@@ -25,7 +25,7 @@ export function expertState(title: string) {
 }
 
 // A titled group of settings (Common, TMT, Matrix, Effects): simple settings always,
-// the rest behind "Show expert settings (n)"; sections with no simple settings show everything.
+// the rest behind "Show expert settings (n)"; on the expert-only tabs (TMT, Matrix: alone) a section with no simple settings shows everything.
 @Component({
   selector: 'ax-section',
   imports: [Setting, MatButtonModule, MatTooltipModule],
@@ -34,7 +34,8 @@ export function expertState(title: string) {
       @if (more()) { <button mat-icon-button class="q" [matTooltip]="more()" matTooltipClass="ax-tip" aria-label="About this section">?</button> }
     </h2>
     @if (help()) { <p class="help">{{ help() }}</p> }
-    @if (expert().length && simple().length) {
+    <ng-content />
+    @if (expert().length && (simple().length || !alone())) {
       <button mat-stroked-button class="xbtn" (click)="x.toggle()" [attr.aria-expanded]="x.open()">
         {{ x.open() ? 'Hide expert settings' : 'Show expert settings (' + expert().length + ')' }}
       </button>
@@ -57,6 +58,7 @@ export class Section {
   readonly help = input('');
   readonly more = input('');
   readonly params = input.required<string[]>();
+  readonly alone = input(false); // TMT / Matrix tab: an all-expert section is always open, no button (as app.js)
   readonly rowSize = input(0); // >0: lay the settings out in rows of this many
   readonly rows = computed(() => { const n = this.rowSize(), v = this.visible(); return Array.from({ length: Math.ceil(v.length / n) }, (_, i) => v.slice(i * n, i * n + n)); });
   readonly key = input('');       // the expert-state key, when the title changes (an effect type's section: one per unit)
@@ -65,5 +67,5 @@ export class Section {
   readonly shownParams = computed(() => this.params().filter((p) => { const q = this.ed.model.params[p]; return q && !q.hidden && q.control !== 'text'; }));
   readonly simple = computed(() => this.shownParams().filter((p) => this.ed.model.params[p].simple));
   readonly expert = computed(() => this.shownParams().filter((p) => !this.ed.model.params[p].simple));
-  readonly visible = computed(() => (this.x.open() || !this.simple().length ? this.shownParams() : this.simple()));
+  readonly visible = computed(() => (this.x.open() || (this.alone() && !this.simple().length) ? this.shownParams() : this.simple()));
 }

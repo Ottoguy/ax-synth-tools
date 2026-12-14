@@ -77,7 +77,11 @@ export class Editor {
   private bump() { this.version.update((v) => v + 1); }
   get(path: string) { this.version(); return this.patch.get(path); }
   changed(path: string) { this.version(); return this.patch.get(path) !== this.original.get(path); }
-  shown(path: string, raw = this.get(path)) { return display(this.model.params[path], raw, this.model.waves); }
+  // a number setting at its top value of 127 reads MAX (user 2026-12-14); lists, notes and offsets keep their labels
+  shown(path: string, raw = this.get(path)) {
+    const p = this.model.params[path], s = display(p, raw, this.model.waves);
+    return s === '127' && !p.enum && raw === p.range?.[1] && !path.endsWith('patchCategory') ? 'MAX' : s; // a category number, not an amount
+  }
   // once per browser, after the first change (like app.js)
   private firstTip() {
     try { if (localStorage.getItem('axsynth.tip') === '1') return ''; localStorage.setItem('axsynth.tip', '1'); } catch { return ''; }

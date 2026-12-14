@@ -140,7 +140,8 @@ export class Setting {
   typed(text: string, refocus: boolean) {
     if (!this.typing()) return;
     this.typing.set(false);
-    const v = parseTyped(this.p(), text, this.ed.model.waves);
+    const top = this.p().range?.[1];
+    const v = /^\s*max\s*$/i.test(text) && this.ed.shown(this.path(), top) === 'MAX' ? top : parseTyped(this.p(), text, this.ed.model.waves);
     if (v !== null) this.setv(v);
     else if (text.trim() && text.trim() !== this.shown()) this.ed.last.set(`Couldn't read "${text.trim()}" as a value for ${this.label()}: nothing changed.`);
     if (refocus) this.refocus();

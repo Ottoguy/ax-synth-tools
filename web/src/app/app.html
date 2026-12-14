@@ -58,7 +58,7 @@
 }</pre></section> }
       @default {
         @for (s of sections(); track s.id) {
-          <ax-section [attr.data-stage]="stage[s.id]" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" />
+          <ax-section [attr.data-stage]="stage[s.id]" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" [alone]="tab() === 'tmt' || tab() === 'matrix'" />
         }
         @if (tab() === 'matrix') { <ax-tones [matrix]="true" /> }
       }

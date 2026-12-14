@@ -898,8 +898,9 @@ console.log(JSON.stringify(out));
 """
 
 
-# web/src/app/diagram.ts claims to be a verbatim port of app.js diagram() / edgePaths(); effects.ts warnings and the
-# OFF note follow app.js updateStatus. Both sides run on the same patches (random routings around INIT and the forum patches).
+# web/src/app/diagram.ts ports app.js diagram() / edgePaths() with its own layout and box styling (user 2026-12-14): the same
+# boxes, labels and arrows (on/off, width, dotted) once positions, box kinds and the selected box are left out; effects.ts
+# warnings and the OFF notes follow app.js updateStatus. Both sides run on the same patches (random routings around INIT and the forum patches).
 DIAGRAM_PARITY = r"""
 const [root] = process.argv.slice(2), fs = await import("fs"), { stripTypeScriptTypes } = await import("node:module");
 const url = (f) => `file:///${root}/${f}`, read = (f) => fs.readFileSync(`${root}/${f}`, "utf8");
@@ -929,6 +930,9 @@ const Effects = new Function("inject", "signal", "computed", "Editor", "DomSanit
   stripTypeScriptTypes(consts + es.slice(es.indexOf("export class Effects")).replace(/^export /, "")) + "; return Effects;")(
   (t) => (t === "san" ? {} : ed), signal, computed, "Editor", "san", routing, signalPath, web.diagram, web.edgePaths);
 const out = { bad: [], n: { svg: 0, edge: 0, note: 0 } };
+// layout-free form of a diagram: coordinates, box kinds ('tone', 'fx', 'out'), the selected box and the box tooltip wording dropped
+const shape = (svg) => svg.replace(/ (x|y|width|height|rx|d|viewBox)="[^"]*"/g, "").replace(/class="node (tone|fx|out) /g, 'class="node ')
+  .replace(/ sel"/g, '"').replace(/<title>(Show|Go to) these settings below<\/title>/g, "<title>settings</title>");
 const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 160)} / web ${JSON.stringify(b)?.slice(0, 160)}`); };
 const a8e = (f) => Patch.fromA8e(model, new Uint8Array(fs.readFileSync(`${root}/${f}`)));
 let seed = 7; const rnd = (n) => ((seed = (seed * 1103515245 + 12345) % 2147483648) % n);
@@ -954,7 +958,7 @@ const setups = [null, { mfx1Switch: 1, chorusSwitch: 1, reverbSwitch: 1 }, { mfx
 const fx = new Effects();
 for (const [tag, p] of variants) for (const view of ["mfx", "chorus", "reverb"]) {
   patch = p; effectView = view; app.use();
-  eq(`${tag} view ${view} svg`, app.diagram(signalPath(patch)), web.diagram(model, patch, signalPath(patch), view)); out.n.svg++;
+  eq(`${tag} view ${view} svg`, shape(app.diagram(signalPath(patch))), shape(web.diagram(model, patch, signalPath(patch), view))); out.n.svg++;
   for (const key of ["toneCho", "toneRev", "mfxOut", "mfxCho", "mfxRev", "outAssign", "choLevel", "choSel", "revLevel", "nope"]) { eq(`${tag} edge ${key}`, app.edgePaths(key), web.edgePaths(patch, key)); out.n.edge++; }
   for (const st of setups) {
     sys = st && Object.fromEntries([...Object.entries(st).map(([k, v]) => [`fm.setup.${k}`, v]), ["fm.system.common.x", 5]]);
@@ -963,7 +967,7 @@ for (const [tag, p] of variants) for (const view of ["mfx", "chorus", "reverb"])
     eq(`${tag} warnings`, r.filter((x) => x.level === "warn").map((x) => x.text), fx.warnings());
     const unit = { chorus: "Chorus/Delay", reverb: "Reverb" }[view];
     const want = unit && r.some((x) => x.unit === view && x.offFed) ? `${unit} is OFF, so the sound sent to it is not heard. Pick a type below to hear it, or turn its sends down to 0.` : "";
-    eq(`${tag} ${view} offnote`, want, fx.offNote()); out.n.note++;
+    eq(`${tag} ${view} offnote`, want, fx.offNotes()[view] ?? ""); out.n.note++;
   }
 }
 out.offFed = variants.filter(([, p]) => routing(p).some((x) => x.offFed)).length;
@@ -995,7 +999,7 @@ class WebAngularCore(unittest.TestCase):
         self.assertEqual(out["bad"], [])
 
     def test_effects_diagram_and_notes_match_app_js(self):
-        """diagram.ts diagram()/edgePaths() give the same SVG and popover paths as app.js diagram()/edgePaths() (all three
+        """diagram.ts diagram()/edgePaths() give the same SVG (layout left out) and popover paths as app.js diagram()/edgePaths() (all three
         effect views; INIT, guitar*.a8e and 40 random routings of each: output assigns, tone switches, sends, effect types,
         levels, CHORUS OUTPUT SELECT); effects.ts warnings and OFF note = app.js updateStatus (routing(); no System read,
         Setup effect switches on, and off)."""
