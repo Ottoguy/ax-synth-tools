@@ -167,6 +167,15 @@ export const SHAPES: Record<string, (m: Model, p: any, t: number) => string> = {
 
 // web/ layout decisions on top of the generated model (user 2026-12-14; app/ keeps model.json as it is):
 // the output assigns are everyday settings; each tone's comes first in its Outputs section, the sound's sits in the MFX settings
+// Why a setting currently does nothing ('' = it works), shown faded with the reason (user 2026-12-14). Editor manual:
+// LEGATO SW 'valid only with MONO', LEGATO RETRIGGER 'valid when MONO and LEGATO SW ON'; the portamento settings need portamento on.
+export function idleReason(get: (path: string) => number, path: string) {
+  const c = (n: string) => get(`fm.pat.common.${n}`), MONO = 0;
+  if (path === 'fm.pat.common.legatoSwitch') return c('monoPoly') === MONO ? '' : 'Only in MONO';
+  if (path === 'fm.pat.common.legatoRetrigger') return c('monoPoly') !== MONO ? 'Only in MONO' : c('legatoSwitch') ? '' : 'Only with legato ON';
+  if (/^fm\.pat\.common\.portamento(Mode|Type|Start|Time)$/.test(path)) return c('portamentoSwitch') ? '' : 'Only with portamento ON';
+  return '';
+}
 export function webLayout(model: Model) {
   const move = (path: string, to: any, at = 0) => {
     for (const pan of model.panels) for (const s of pan.sections) s.params = s.params.filter((p: string) => p !== path);

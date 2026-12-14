@@ -20,11 +20,12 @@ export function diagram(model, patch, sp, effectView) {
   const label = (x, y, text, key, on = false, anchor = "middle", tip = "Click to change") =>
     `<text x="${x}" y="${y}" style="text-anchor:${anchor}" class="e ${on ? "on" : ""}${key ? " link" : ""}"${key ? ` data-edit="${key}" tabindex="0" role="button"` : ""}>` +
     `${key ? `<title>${esc(tip)}</title>` : ""}${esc(text)}</text>`;
-  const edge = (x1, y1, x2, y2, on, text, lx, ly, key, value = on ? MAXV / 2 : 0) => {
+  // tone: a tone's own arrow, drawn in its colour (--tone1..4, user 2026-12-14; set in style: var() in an SVG stroke attribute isn't resolved)
+  const edge = (x1, y1, x2, y2, on, text, lx, ly, key, value = on ? MAXV / 2 : 0, tone = null) => {
     const mx = (x1 + x2) / 2;
     const zero = !(value > 0);
-    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${on ? act : idle}" stroke-width="${width(value).toFixed(2)}"` +
-      `${zero ? ' stroke-dasharray="4 4"' : ""} stroke-linecap="round" marker-end="url(#${on ? "a1" : "a0"})"/>` +
+    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${on ? act : idle}"${on && tone !== null ? ` style="stroke:var(--tone${tone + 1})"` : ""} stroke-width="${width(value).toFixed(2)}"` +
+      `${zero ? ' stroke-dasharray="4 4"' : ""} stroke-linecap="round" marker-end="url(#${on ? (tone === null ? "a1" : `t${tone}`) : "a0"})"/>` +
       (text ? label(lx ?? mx, ly ?? (y1 + y2) / 2 - 4, text, key, on) : "");
   };
   // tone boxes TH high; Tone 1 and Tone 4 centred on the Chorus/Delay and Reverb inputs, so the tones' send arrows run straight
@@ -39,7 +40,9 @@ export function diagram(model, patch, sp, effectView) {
   const revOn = sp.reverb.type !== 0 && sp.reverb.level > 0;
   let s = `<svg viewBox="0 0 ${W} ${H}" class="diagram" role="img" aria-label="Signal path"><defs>` +
     `<marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0L10,5L0,10z" fill="${act}"/></marker>` +
-    `<marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0L10,5L0,10z" fill="${idle}"/></marker></defs>`;
+    `<marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0L10,5L0,10z" fill="${idle}"/></marker>` +
+    [0, 1, 2, 3].map((i) => `<marker id="t${i}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--tone${i + 1})"/></marker>` +
+      `<marker id="s${i}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--tone${i + 1})"/></marker>`).join("") + `</defs>`;
   const shown = (path) => display(model.params[path], patch.get(path), model.waves);
   // where the tones go (OUTPUT ASSIGN): the sound's, and each tone's when the sound's is TONE
   const byTone = patch.get("fm.pat.common.patchOutputAssign") === 13;
@@ -48,8 +51,8 @@ export function diagram(model, patch, sp, effectView) {
     const y = tonesY(t.tone) + TH / 2;
     if (byTone) s += label(146, y + 4, `→ ${shown(`fm.pat.tone[${t.tone}].toneOutputAssign`)}`, "outAssign", t.on, "start", `Click to change where Tone ${t.tone + 1} goes`)
       .replace('data-edit="outAssign"', `data-edit="outAssign" data-tone="${t.tone}"`); // which tone's setting to go to
-    if (t.on && t.via) s += edge(TX, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out);
-    if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 10 + t.tone * 12, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", mfx.x + mfx.w / 2, mfx.y - 12, undefined, t.out);
+    if (t.on && t.via) s += edge(TX, y, mfx.x, mfx.y + mfx.h / 2, t.out > 0, "", undefined, undefined, undefined, t.out, t.tone);
+    if (t.on && !t.via) s += edge(TX, y, out.x, out.y + 10 + t.tone * 12, t.out > 0, t.tone === 0 ? "direct (bypasses MFX)" : "", mfx.x + mfx.w / 2, mfx.y - 12, undefined, t.out, t.tone);
   }
   const on = sp.tones.filter((t) => t.on);
   const sends = (key) => on.map((t) => `${on.length > 1 ? `T${t.tone + 1} ` : `Tone ${t.tone + 1} send `}${t[key]}`).join(" · ");
@@ -57,11 +60,23 @@ export function diagram(model, patch, sp, effectView) {
   const maxCho = Math.max(0, ...on.map((t) => t.cho));
   const maxRev = Math.max(0, ...on.map((t) => t.rev));
   const anyCho = maxCho > 0, anyRev = maxRev > 0;
-  // the tones' sends leave from a bracket joining all four tones, so no single tone looks like the source (critique F21)
-  const busTop = tonesY(0) + TH / 2, busBot = tonesY(3) + TH / 2;
-  if (on.length) s += `<path d="M${TX},${busTop} V${busBot}" stroke="${act}" stroke-width="1.2" fill="none"/>`;
-  s += edge(TX, busTop, cho.x, cho.y + 12, anyCho && choOn, choSends || "no tone on", 415, busTop - 8, "toneCho", maxCho);
-  s += edge(TX, busBot, rev.x, rev.y + 28, anyRev && revOn, revSends || "no tone on", 415, busBot + 18, "toneRev", maxRev);
+  // the tones' sends: one line per tone in its colour, side by side as a bus (user 2026-12-14). Each leaves its box, turns at its
+  // own x (Tone 1 innermost), and runs in its own lane into Chorus/Delay (Tone 1 on top) and Reverb (Tone 1 at the bottom),
+  // so the lines of one bus never cross. Every playing tone has its line, always in its colour: width follows the send;
+  // a send of 0 is dotted, and a unit that is OFF makes its lines faint (no sound gets through); no tone on = one grey dotted line.
+  const busTop = tonesY(0) + TH / 2, busBot = tonesY(3) + TH / 2, LANE = 4.5;
+  const bus = (key, unitOn, inX, inY, down) => {
+    if (!on.length) return `<path d="M${TX},${down ? busBot : busTop} H${inX}" stroke="${idle}" stroke-width="1.2" stroke-dasharray="4 4" fill="none" marker-end="url(#a0)"/>`;
+    return on.map((t) => {
+      const i = t.tone, vx = TX + 10 + 5 * i, ly = inY + LANE * (down ? 1.5 - i : i - 1.5), v = t[key];
+      return `<path d="M${TX},${tonesY(i) + TH / 2} H${vx} V${ly} H${inX}" fill="none" stroke="${act}" style="stroke:var(--tone${i + 1})${unitOn ? "" : ";opacity:.4"}"` +
+        ` stroke-width="${(1 + 1.6 * v / MAXV).toFixed(2)}"${v > 0 ? "" : ' stroke-dasharray="3 3"'} stroke-linejoin="round" marker-end="url(#s${i})">` +
+        `<title>Tone ${i + 1} send ${v}${unitOn ? "" : " (the unit is OFF)"}</title></path>`;
+    }).join("");
+  };
+  s += `<g class="sends">${bus("cho", choOn, cho.x, cho.y + 12, false)}${bus("rev", revOn, rev.x, rev.y + 28, true)}</g>`;
+  s += label(415, busTop - 14, choSends || "no tone on", "toneCho", anyCho && choOn);
+  s += label(415, busBot + 24, revSends || "no tone on", "toneRev", anyRev && revOn);
   const mfxLive = on.some((t) => t.via);
   s += edge(mfx.x + mfx.w, mfx.y + 28, out.x, out.y + 28, mfxLive && sp.mfx.out > 0, `out ${sp.mfx.out}`, 560, mfx.y + 22, "mfxOut", sp.mfx.out);
   s += edge(mfx.x + mfx.w, mfx.y + 10, cho.x, cho.y + 36, mfxLive && sp.mfx.cho > 0 && choOn, `send ${sp.mfx.cho}`, 530, mfx.y - 22, "mfxCho", sp.mfx.cho);
@@ -71,7 +86,8 @@ export function diagram(model, patch, sp, effectView) {
   s += edge(cho.x + 85, cho.y + cho.h, rev.x + 85, rev.y, choFed && sp.chorus.toReverb && revOn, `to reverb: ${sp.chorus.toReverb ? "yes" : "no"} (output ${shown("fm.pat.cho.chorusOutputSelect")})`, cho.x + 85, rev.y - 22, "choSel", sp.chorus.toReverb ? sp.chorus.level : 0);
   s += edge(rev.x + rev.w, rev.y + 25, out.x, out.y + 44, revOn, `level ${sp.reverb.level}`, 808, rev.y + 46, "revLevel", sp.reverb.level);
   for (const t of sp.tones) {
-    s += box(12, tonesY(t.tone), 128, TH, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones");
+    s += box(12, tonesY(t.tone), 128, TH, `Tone ${t.tone + 1}${t.on ? "" : " (off)"}`, t.on ? (t.wave ? model.waves[t.wave - 1] : "no wave") : "", t.on, "tones")
+      .replace('<g class="node tone', `<g style="--tc:var(--tone${t.tone + 1})" class="node tone`); // the tone's colour
   }
   s += box(mfx.x, mfx.y, mfx.w, mfx.h, "MFX", sp.mfx.type ? sp.mfx.name : "THROUGH (no effect)", mfxOn, "mfx");
   s += box(cho.x, cho.y, cho.w, cho.h, "Chorus/Delay", sp.chorus.type ? sp.chorus.name : "OFF", choOn, "chorus");

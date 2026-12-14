@@ -98,7 +98,7 @@ export async function runSelftest(ed: Editor) {
   // 9f. Changes tab: a setting's name jumps to it (as app.js goToSetting): a hidden expert tone setting gets its section
   // opened and focus, a chorus member switches the Effects view, the sound name focuses its field; the matrix tone
   // switches (app.js: tone columns on the Matrix tab) must be on screen too
-  const jumps: [string, number][] = [['fm.pat.tone[2].toneRandomPitchDepth', 5], ['fm.pat.cho.chorus-delay', 32850], ['fm.pat.tone[1].toneControl2Switch3', 2]];
+  const jumps: [string, number][] = [['fm.pat.tone[2].toneRandomPitchDepth', 5], ['fm.pat.cho.chorus-delay', 32850], ['fm.pat.tone[1].toneControl2Switch3', 2], ['fm.pat.common.pitchBendRangeUp', 5]];
   const withChorus = Patch.initial(m); withChorus.changeEffectType('chorus', 1); ed.setPatch(withChorus); // members are listed only while the type is the original's
   for (const [p, v] of jumps) ed.set(p, v); ed.rename('JUMP TEST'); await wait(100);
   const landed = async (path: string) => {
@@ -111,6 +111,7 @@ export async function runSelftest(ed: Editor) {
   const j1 = await landed(jumps[0][0]), j2 = await landed(jumps[1][0]), j2v = ed.effectView() === 'chorus', j3 = await landed('fm.pat.common.patchName');
   res.jumpTo = j1 && j2 && j2v && j3;
   res.jumpMatrixSwitch = await landed(jumps[2][0]);
+  res.jumpBend = await landed(jumps[3][0]) && location.hash === '#controllers'; // pitch bend: on the Ribbon card
   ed.revertAll(); await wait(1200);
   // 10. guard: every DT1 hit the Temporary Patch or the chosen slot, nothing else
   const slot = userPatchAddress(STORE_SLOT);

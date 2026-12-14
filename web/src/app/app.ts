@@ -59,6 +59,11 @@ export class App {
   readonly name = computed(() => (this.ed.version(), this.ed.patch.name()));
   readonly panel = computed(() => this.ed.model.panels.find((p: any) => p.id === this.tab()));
   // sections of a generic panel (Matrix: the tone switches come after them, as tone columns)
+  // Common as cards in two columns (user 2026-12-14): Play | Quick adjustments, then Portamento | Tuning; 'order' = the
+  // one-column order below 1200 px. Pitch bend range is on the Controllers tab (Ribbon card), not here.
+  readonly commonCols = [['common.play', 'common.portamento'], ['common.offset', 'common.voices']].map((col) =>
+    col.map((id) => ({ ...this.ed.model.panels.find((p: any) => p.id === 'common').sections.find((s: any) => s.id === id),
+      order: ['common.play', 'common.offset', 'common.portamento', 'common.voices'].indexOf(id) })));
   readonly sections = computed(() => {
     const pan = this.panel();
     if (!pan) return [];

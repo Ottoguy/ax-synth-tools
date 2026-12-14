@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-13T12:23:27.852Z",
         "reason": "Claude triage: L532 is the 4px stage gradient along the full top edge of the square sticky header, not a bar down one side of a rounded box"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "web/src/styles.css"
+        ],
+        "createdAt": "2026-12-14T09:02:38.118Z",
+        "reason": "user asked 2026-12-14 for a retro 80s neon/synthwave logo; the chrome gradient on .logo .ax is that genre's signature, the only gradient text in the file"
       }
     ]
   }

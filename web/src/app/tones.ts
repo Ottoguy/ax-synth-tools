@@ -39,7 +39,7 @@ const TONES = [0, 1, 2, 3];
       <div class="cols">
         <div class="lab"><b>Edit together</b><span>tick columns; a change in one goes to all ticked</span></div>
         @for (t of tones; track t) {
-          <div class="colhead" [class.sel]="ed.linked().has(t)" [class.off]="!on()[t]">
+          <div class="colhead" [class.sel]="ed.linked().has(t)" [class.off]="!on()[t]" [style.--tc]="'var(--tone' + (t + 1) + ')'">
             <mat-checkbox [checked]="ed.linked().has(t)" (change)="ed.toggleLinked(t, $event.checked)">Tone {{ t + 1 }}</mat-checkbox>
             <mat-slide-toggle hideIcon [checked]="on()[t]" (change)="ed.set(sw(t), $event.checked ? 1 : 0)" [attr.aria-label]="'Tone ' + (t + 1) + ' on'"
                               matTooltip="Switch this tone on or off (TONE SWITCH)" />

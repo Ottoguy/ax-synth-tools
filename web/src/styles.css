@@ -5,6 +5,8 @@
   /* stage hues: one per part of the sound (pitch, filter, amp, LFO, effects), on its headings, Jump-to buttons and drawings */
   --st-pitch: light-dark(#4a74c0, #8eaee8); --st-filter: light-dark(#3d8a5c, #7cc79a); --st-amp: light-dark(#76689f, #b2a6dc);
   --st-lfo: light-dark(#2f8593, #73c3cf); --st-fx: light-dark(#a35d80, #dc9dbd);
+  /* one colour per tone (user 2026-12-14): Effects diagram boxes + lines, tone column heads; brighter than the stage hues */
+  --tone1: light-dark(#d9462f, #ff8a74); --tone2: light-dark(#1f7fd1, #6cb8f0); --tone3: light-dark(#c98700, #f2c14e); --tone4: light-dark(#b8338a, #ec8cc8);
 }
 html, body { height: 100%; }
 app-root, ax-section, ax-tones, ax-changes { display: block; }
@@ -19,7 +21,20 @@ header { position: sticky; top: 0; z-index: 10; }
 .bar.mat-toolbar { color-scheme: dark; /* every Material control in the panel takes its dark variant */
   --mat-toolbar-container-background-color: transparent; --mat-toolbar-container-text-color: var(--mat-sys-on-surface);
   background: linear-gradient(100deg, #1f2226, #2e3237 55%, #262a2f); height: auto; min-height: 60px; padding: 8px 20px; gap: 8px; flex-wrap: wrap; }
-.bar h1 { margin: 0 12px 0 0; font: 800 20px/1 Archivo, sans-serif; letter-spacing: -.015em; white-space: nowrap; }
+/* logo (user 2026-12-14): 80s neon / synthwave. Chrome 'AX-SYNTH' (sky over a magenta sunset, slanted, glowing) with a
+   cyan neon 'Editor' tag; a sunset grid line under it. The header is dark in both themes, so the colours are fixed. */
+.bar h1.logo { position: relative; margin: 0 14px 0 0; padding: 0 2px 7px; display: inline-flex; align-items: flex-end; white-space: nowrap; line-height: 1; }
+.logo .ax { font: italic 900 21px/1 Archivo, sans-serif; letter-spacing: .02em; transform: skewX(-12deg); display: inline-block;
+  background: linear-gradient(180deg, #e9fbff 0%, #9ee8ff 38%, #ffffff 49%, #ff4fd8 52%, #ff9a3c 78%, #ffe066 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 6px rgba(255, 64, 214, .75)) drop-shadow(0 0 14px rgba(140, 60, 255, .55)); }
+.logo .ed { position: absolute; right: -10px; bottom: -3px; transform: rotate(-8deg);
+  font: italic 300 16px/1 'Segoe Script', 'Brush Script MT', cursive; color: #eaffff;
+  text-shadow: 0 0 2px #5ff8ff, 0 0 6px #00e5ff, 0 0 12px #00b3ff, 0 0 20px rgba(0, 140, 255, .8); }
+.logo::after { content: ""; position: absolute; left: 0; right: 10px; bottom: 1px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ff4fd8 15%, #ff9a3c 50%, #00e5ff 85%, transparent); box-shadow: 0 0 8px rgba(255, 79, 216, .7); }
+@media (prefers-reduced-motion: no-preference) { .logo .ed { animation: neon 6s steps(1) infinite; } }
+@keyframes neon { 0%, 93%, 96%, 100% { opacity: 1; } 94%, 97% { opacity: .45; } } /* a rare neon flicker */
 .bar .sep { flex: 0 0 1px; align-self: stretch; margin: 6px 6px; background: var(--mat-sys-outline-variant); }
 .bar .name { font: 600 15px Archivo, sans-serif; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container-high);
   border: 1px solid var(--mat-sys-outline); border-radius: var(--r); padding: 6px 10px; width: 150px; }
@@ -91,7 +106,8 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .cols .lab { display: flex; flex-direction: column; justify-content: center; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .cols .lab b { font: 650 15px Archivo, sans-serif; color: var(--mat-sys-on-surface); }
 .colhead { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 2px 2px; border-radius: var(--r);
-  background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); }
+  /* the tone's colour as on the Effects diagram's tone boxes: tinted fill, coloured outline */
+  background: color-mix(in srgb, var(--tc, transparent) 14%, var(--mat-sys-surface-container-lowest)); border: 1.5px solid var(--tc, var(--mat-sys-outline-variant)); }
 .colhead.sel { outline: 2px solid var(--mat-sys-on-surface); outline-offset: -1px; }
 .colhead.off { opacity: .7; }
 .colhead .mdc-label { font: 650 16px Archivo, sans-serif; }
@@ -162,7 +178,32 @@ span.reset { display: inline-block; flex: none; box-sizing: border-box; } /* kee
 .verify.ok { color: var(--mat-sys-tertiary); } .verify.bad { color: var(--mat-sys-error); }
 button.danger:not(:disabled) { background: var(--mat-sys-error); color: var(--mat-sys-on-error); }
 .mat-toolbar mat-select.slot { width: 230px; background: rgba(255,255,255,.08); border-radius: 4px; padding: 6px 8px; }
-ax-controllers .grid { grid-template-columns: repeat(2, minmax(0, 520px)); }
+/* Controllers tab: controller cards (user 2026-12-14) */
+/* Common tab: cards in two fixed columns; one column (in reading order) below 1200 px */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding-top: 16px; }
+.cards > .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 1199px) { .cards { display: flex; flex-direction: column; } .cards > .col { display: contents; } }
+.cards .sec.card, .ctlgrid > .sec.ctl { border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--r); padding: 14px 16px 16px; background: var(--mat-sys-surface-container-lowest); }
+.cards .grid { grid-template-columns: minmax(0, 1fr); }
+/* a setting that does nothing right now (core.ts idleReason): faded, the reason under it */
+.setting[data-idle] { opacity: .55; }
+.setting[data-idle]:is(:hover, :focus-within) { opacity: 1; }
+.setting[data-idle]::after { content: attr(data-idle); grid-column: 1 / -1; margin-top: -6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.ctlgrid { columns: 2; column-gap: 16px; padding-top: 16px; } /* columns, not a grid: a card starts right under the one above it */
+@media (max-width: 1199px) { .ctlgrid { columns: 1; } }
+.ctlgrid > .sec.ctl { break-inside: avoid; margin-bottom: 16px; }
+.ctl h3 { font-size: 14px; font-weight: 650; margin: 16px 0 6px; }
+.ctl .sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ctl .chip { padding: 2px 10px; border-radius: 999px; background: var(--mat-sys-surface-container-high); font-size: 13px; }
+.ctl .chip.dead { background: none; border: 1px dashed var(--mat-sys-error); color: var(--mat-sys-error); }
+.ctl .none { color: var(--mat-sys-on-surface-variant); font-size: 13px; }
+.ctl .note { margin: 0 0 10px; font-size: 13px; }
+.ctl .fixed { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.route { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px; margin-bottom: 6px; }
+.route.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.route.head { margin-bottom: 2px; } .route.head span, .ctl .tl { font-size: 12px; color: var(--mat-sys-on-surface-variant); padding-left: 8px; }
+.ctl .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.tones4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .mat-toolbar mat-select.slot { width: 190px; }
 .bar.mat-toolbar { gap: 6px; } .bar .sep { margin: 0 2px; }
 .bar .mat-mdc-outlined-button { padding: 0 12px; }
@@ -172,7 +213,8 @@ ax-controllers .grid { grid-template-columns: repeat(2, minmax(0, 520px)); }
 .diagwrap svg { width: 100%; max-width: 880px; height: auto; display: block; }
 .diagram .node rect { fill: var(--mat-sys-surface-container-lowest); stroke: var(--mat-sys-outline-variant); stroke-width: 1.4; }
 /* bodies in their stage hue: tones = the wave (pitch), effects = fx; OUTPUT solid; OFF = dashed, no body */
-.diagram .node.tone.on rect { fill: color-mix(in srgb, var(--st-pitch) 14%, var(--mat-sys-surface-container-lowest)); stroke: var(--st-pitch); }
+.diagram .node.tone.on rect { fill: color-mix(in srgb, var(--tc) 14%, var(--mat-sys-surface-container-lowest)); stroke: var(--tc); stroke-width: 2; }
+.diagram .node.tone.off rect { stroke: color-mix(in srgb, var(--tc) 55%, var(--mat-sys-outline-variant)); }
 .diagram .node.fx.on rect { fill: color-mix(in srgb, var(--st-fx) 16%, var(--mat-sys-surface-container-lowest)); stroke: var(--st-fx); }
 .diagram .node.out rect { fill: var(--mat-sys-on-surface); stroke: var(--mat-sys-on-surface); } .diagram .node.out text { fill: var(--mat-sys-surface); }
 .diagram .node.off rect { fill: var(--mat-sys-surface-container); stroke-dasharray: 5 4; } .diagram .node.off text { fill: var(--mat-sys-on-surface-variant); }
@@ -277,7 +319,7 @@ button.undo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; s
   .bar .name { width: 110px; } .mat-toolbar mat-select.slot { width: 150px; }
   .bar.mat-toolbar { gap: 4px; }
   .bar .status { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar h1 { font-size: 17px; margin-right: 4px; } .bar .sep { display: none; }
+  .bar h1.logo { margin-right: 18px; } .logo .ax { font-size: 19px; } .logo .ed { font-size: 14px; } .bar .sep { display: none; }
   .bar .mat-mdc-outlined-button { padding: 0 9px; min-width: 0; }
   .tabrow .mat-mdc-tab-link { padding: 0 10px; min-width: 0; }
 }

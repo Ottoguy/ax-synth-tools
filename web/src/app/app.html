@@ -1,6 +1,6 @@
 <header>
   <mat-toolbar class="bar">
-    <h1>AX-Synth Editor</h1>
+    <h1 class="logo" aria-label="AX-Synth Editor"><span class="ax" aria-hidden="true">AX-SYNTH</span><span class="ed" aria-hidden="true">Editor</span></h1>
     <span class="status" [class]="ed.status().kind" role="status">{{ ed.status().text }}</span>
     <button mat-flat-button class="connect" (click)="ed.connect()" [disabled]="ed.connected()">Connect</button>
     <button mat-stroked-button (click)="read()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Read the sound the synth is playing now')">Read</button>
@@ -56,6 +56,13 @@
       @case ('log') { <section class="sec"><h2>MIDI log</h2>
         <div class="logbtns"><button mat-stroked-button (click)="copyLog()">Copy log</button><button mat-stroked-button (click)="ed.logLines.set([])">Clear</button></div><pre class="log">@for (l of ed.logLines(); track $index) {{{ l }}
 }</pre></section> }
+      @case ('common') {
+        <div class="cards">
+          @for (col of commonCols; track $index) {
+            <div class="col">@for (s of col; track s.id) { <ax-section class="card" [style.order]="s.order" [attr.data-stage]="stage[s.id]" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" /> }</div>
+          }
+        </div>
+      }
       @default {
         @for (s of sections(); track s.id) {
           <ax-section [attr.data-stage]="stage[s.id]" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [rowSize]="s.id === 'common.matrix' ? 9 : 0" [alone]="tab() === 'tmt' || tab() === 'matrix'" />

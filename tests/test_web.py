@@ -856,9 +856,10 @@ const ts = (file, from) => { const s = read(file); return stripTypeScriptTypes(s
 const dialogs = read("web/src/app/dialogs.ts"), sg = dialogs.slice(dialogs.indexOf("export function slotGroups"));
 const slotGroups = new Function(stripTypeScriptTypes(sg.slice(0, sg.search(/\n}\r?\n/) + 3).replace(/^export /, "")) + "; return slotGroups;")();
 const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
-const ed = { model, version: () => 0, get: (q) => patch.get(q), systemValues: () => systemValues };
+const ed = { model, version: () => 0, get: (q) => patch.get(q), systemValues: () => systemValues, changed: () => false, shown: (q, v) => String(v) };
 Object.defineProperty(ed, "patch", { get: () => patch });
-const Controllers = new Function("inject", "signal", "computed", "Editor", "choiceList", "options", /^const SRC_AFTERTOUCH = .*$/m.exec(read("web/src/app/controllers.ts"))[0] + "\n" + ts("web/src/app/controllers.ts", "export class Controllers") + "; return Controllers;")(
+const ctl = read("web/src/app/controllers.ts"), ctlConsts = stripTypeScriptTypes(ctl.slice(ctl.indexOf("const SRC_MOD"), ctl.indexOf("// What each")));
+const Controllers = new Function("inject", "signal", "computed", "Editor", "choiceList", "options", ctlConsts + "\n" + ts("web/src/app/controllers.ts", "export class Controllers") + "; return Controllers;")(
   () => ed, signal, computed, null, core.choiceList, options);
 const out = { bad: [], n: { beam: 0, target: 0, slot: 0 } };
 const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 160)} / web ${JSON.stringify(b)?.slice(0, 160)}`); };
@@ -932,7 +933,13 @@ const Effects = new Function("inject", "signal", "computed", "Editor", "DomSanit
 const out = { bad: [], n: { svg: 0, edge: 0, note: 0 } };
 // layout-free form of a diagram: coordinates, box kinds ('tone', 'fx', 'out'), the selected box, keyboard attributes and the box tooltip wording dropped
 const shape = (svg) => svg.replace(/ (x|y|width|height|rx|d|viewBox)="[^"]*"/g, "").replace(/class="node (tone|fx|out) /g, 'class="node ')
-  .replace(/ sel"/g, '"').replace(/ (tabindex|role|aria-pressed|data-tone)="[^"]*"/g, "").replace(/<title>Show these settings (below|in the framed panel)<\/title>/g, "<title>settings</title>");
+  .replace(/ sel"/g, '"').replace(/ (tabindex|role|aria-pressed|data-tone)="[^"]*"/g, "").replace(/<title>Show these settings (below|in the framed panel)<\/title>/g, "<title>settings</title>")
+  // web only (user 2026-12-14): tone colours, and the tones' chorus/reverb sends as one coloured line per tone (<g class="sends">)
+  // instead of app.js's bracket + one arrow each; their labels stay and are compared
+  // (app.js's send arrows first, while web's still sit behind its </g>; then the group, the bracket, the colours)
+  .replace(/<path [^>]*\/>(?=<text[^>]*data-edit="tone(Cho|Rev)")/g, "").replace(/<g class="sends">.*?<\/g>/g, "")
+  .replace(/<path stroke="var\(--flow\)" stroke-width="1.2" fill="none"\/>/, "")
+  .replace(/ style="(stroke:var\(--tone\d\)|--tc:[^"]*)"/g, "").replace(/<marker id="[ts]\d".*?<\/marker>/g, "").replace(/url\(#t\d\)/g, "url(#a1)");
 const eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.bad.push(`${what}: app ${JSON.stringify(a)?.slice(0, 160)} / web ${JSON.stringify(b)?.slice(0, 160)}`); };
 const a8e = (f) => Patch.fromA8e(model, new Uint8Array(fs.readFileSync(`${root}/${f}`)));
 let seed = 7; const rnd = (n) => ((seed = (seed * 1103515245 + 12345) % 2147483648) % n);

@@ -4,7 +4,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { Editor } from './editor.service';
-import { choiceList, isAssign, pickerGroups, isSelect, labelOf, centre, effectKindOf, parseTyped, axisFrac } from './core';
+import { choiceList, isAssign, pickerGroups, isSelect, labelOf, centre, effectKindOf, parseTyped, axisFrac, idleReason } from './core';
 import { MatDialog } from '@angular/material/dialog';
 import { confirmBox } from './dialogs';
 import { openHelp } from './help';
@@ -14,7 +14,7 @@ import { openHelp } from './help';
 @Component({
   selector: 'ax-setting',
   imports: [MatSliderModule, MatSelectModule, MatTooltipModule, MatButtonModule],
-  host: { class: 'setting', '[attr.data-path]': 'path()', '[class.changed]': 'changed()', '[class.simple]': 'p().simple', '[class.bare]': 'bare()', '[class.wide]': 'select()' },
+  host: { class: 'setting', '[attr.data-path]': 'path()', '[class.changed]': 'changed()', '[class.simple]': 'p().simple', '[class.bare]': 'bare()', '[class.wide]': 'select()', '[attr.data-idle]': 'idle() || null' },
   template: `
     @if (!bare()) { <span class="name"><span>{{ label() }}</span><button class="qbtn" [matTooltip]="tip()" matTooltipClass="ax-tip" (click)="help($event)" [attr.aria-label]="'Help: ' + label()">?</button></span> }
     @if (twoStep()) {
@@ -74,6 +74,7 @@ export class Setting {
   readonly select = computed(() => isSelect(this.p(), this.path()));
   readonly value = computed(() => this.ed.get(this.path()));
   readonly changed = computed(() => this.ed.changed(this.path()));
+  readonly idle = computed(() => idleReason((q) => this.ed.get(q), this.path())); // faded, with the reason under it
   readonly shown = computed(() => this.ed.shown(this.path(), this.value()));
   readonly mid = computed(() => centre(this.p()));
   readonly valPct = computed(() => { const [lo, hi] = this.p().range; return ((this.value() - lo) / (hi - lo)) * 100; });
