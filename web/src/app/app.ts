@@ -25,6 +25,9 @@ const TABS: Tab[] = [
   { id: 'log', title: 'MIDI log', group: 'tools' }, { id: 'help', title: '?', group: 'help' },
 ];
 
+// TMT and Matrix only with 'Show advanced tabs' (user 2026-12-14; remembered per browser); a jump or link to one turns it on
+const ADV_KEY = 'axsynth.advtabs';
+const isAdv = (id: string) => TABS.find((t) => t.id === id)?.group === 'advanced';
 const tabOf = () => (TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'common'); // #store etc. aren't tabs
 
 @Component({
@@ -35,6 +38,13 @@ const tabOf = () => (TABS.some((t) => t.id === location.hash.slice(1)) ? locatio
 export class App {
   readonly ed = inject(Editor);
   readonly tabs = TABS;
+  readonly advanced = signal((() => { try { return localStorage.getItem(ADV_KEY) === '1'; } catch { return false; } })());
+  readonly shownTabs = computed(() => TABS.filter((t) => this.advanced() || t.group !== 'advanced'));
+  setAdvanced(on: boolean) {
+    this.advanced.set(on);
+    try { localStorage.setItem(ADV_KEY, on ? '1' : '0'); } catch {}
+    if (!on && isAdv(this.tab())) this.show('common');
+  }
   readonly stage = STAGE;
   readonly tab = signal(tabOf());
   private dialog = inject(MatDialog);
@@ -72,6 +82,7 @@ export class App {
 
   constructor() {
     addEventListener('scroll', () => this.hideHelp(), { passive: true, capture: true }); // any scroll, also inside a scroll box
+    if (isAdv(this.tab())) this.advanced.set(true); // opened as #tmt / #matrix
     if (location.hash === '#store') queueMicrotask(() => this.store()); // shortcut (app.js)
     if (new URLSearchParams(location.search).has('selftest')) import('./selftest').then((t) => t.runSelftest(this.ed));
     fetch('help.html').then((r) => r.text()).then((t) => this.helpHtml.set(this.san.bypassSecurityTrustHtml(t)));
@@ -92,7 +103,7 @@ export class App {
     this.focusHelp.set({ text: p.help, left: Math.max(8, Math.min(r.left, innerWidth - 420)), top: r.bottom + 6, bottom: null, rowTop: r.top });
   }
   @HostListener('window:focusout') hideHelp() { this.focusHelp.set(null); }
-  @HostListener('window:hashchange') onHash() { this.tab.set(tabOf()); }
+  @HostListener('window:hashchange') onHash() { this.tab.set(tabOf()); if (isAdv(this.tab())) this.advanced.set(true); }
   show(id: string) { this.tab.set(id); history.replaceState(null, '', `#${id}`); }
   toggleTheme() {
     this.dark.set(!this.dark());

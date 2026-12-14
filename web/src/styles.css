@@ -94,10 +94,17 @@ header { position: sticky; top: 0; z-index: 10; }
 
 main { padding: 8px 20px 80px; max-width: 1800px; }
 footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 4px 16px;
-  background: var(--mat-sys-surface-container); border-top: 1px solid var(--mat-sys-outline-variant); font-size: 13px; }
-footer .last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mat-sys-on-surface-variant); }
-footer .note { color: var(--mat-sys-on-surface-variant); border: 0; background: none; padding: 0; max-width: none; }
-footer .verify.ok { color: light-dark(#1f6b3a, #7fd39d); } footer .verify.bad { color: var(--mat-sys-error); } footer .verify.busy { color: var(--mat-sys-tertiary); }
+  /* synthwave like the header (user 2026-12-14): night sky, the neon horizon line on top, a faint grid glow from below */
+  color-scheme: dark; color: #eefcff; font-size: 13px; border-top: 0;
+  background: radial-gradient(ellipse 50% 160% at 50% 170%, rgb(255 79 216 / .28), transparent 70%), linear-gradient(180deg, #1a0f35 0%, #0c0a1f 100%); }
+footer::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, #7a5cff, #00e5ff 25%, #ffe066 50%, #ff9a3c 65%, #ff4fd8); box-shadow: 0 0 10px rgb(255 79 216 / .6), 0 0 18px rgb(0 229 255 / .3); }
+footer .mat-mdc-icon-button:not(:disabled) { color: #eefcff; } footer .mat-mdc-icon-button:not(:disabled):hover { filter: drop-shadow(0 0 5px rgb(0 229 255 / .9)); }
+footer .mat-mdc-outlined-button { --mat-button-outlined-outline-color: rgb(94 248 255 / .5); --mat-button-outlined-label-text-color: #eefcff; }
+footer .mat-mdc-outlined-button:is(:hover, :focus-visible) { border-color: #5ff8ff; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
+footer .last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9c3e6; }
+footer .note { color: #c9c3e6; border: 0; background: none; padding: 0; max-width: none; }
+footer .verify.ok { color: #7fd39d; } footer .verify.bad { color: #ff8a8a; } footer .verify.busy { color: #5ff8ff; }
 svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mat-mdc-icon-button svg { width: 18px; height: 18px; }
 .ax-tip { white-space: pre-line; max-width: 420px !important; }
@@ -319,6 +326,9 @@ input.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--mat-sy
 .leds { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; letter-spacing: .08em; color: var(--mat-sys-on-surface-variant); margin: 0 8px; }
 .leds i { width: 8px; height: 8px; border-radius: 50%; background: var(--mat-sys-outline-variant); margin-left: 6px; }
 .leds i.lit { background: var(--mat-sys-tertiary); box-shadow: 0 0 6px var(--mat-sys-tertiary); }
+footer .leds { color: #c9c3e6; } footer .leds i { background: rgb(255 255 255 / .18); }
+footer .leds i.lit:first-of-type { background: #ff4fd8; box-shadow: 0 0 8px #ff4fd8, 0 0 2px #fff; } /* OUT: magenta neon */
+footer .leds i.lit:last-of-type { background: #00e5ff; box-shadow: 0 0 8px #00e5ff, 0 0 2px #fff; } /* IN: cyan neon */
 #readout { position: fixed; right: 24px; bottom: 64px; z-index: 6; width: 300px; padding: 12px 16px 14px; pointer-events: none;
   background: var(--mat-sys-surface-container-lowest); border: 1px solid var(--mat-sys-outline-variant); border-radius: 6px;
   box-shadow: 0 8px 24px rgb(0 0 0 / .18); opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }

@@ -23,14 +23,16 @@
   </mat-toolbar>
   <div class="tabrow">
     <nav mat-tab-nav-bar [tabPanel]="tp" mat-stretch-tabs="false" class="tabs">
-      @for (t of tabs; track t.id) {
-        <a mat-tab-link [active]="tab() === t.id" (click)="show(t.id)" [class]="'g-' + t.group" [class.gstart]="$index > 0 && tabs[$index - 1].group !== t.group"
+      @for (t of shownTabs(); track t.id) {
+        <a mat-tab-link [active]="tab() === t.id" (click)="show(t.id)" [class]="'g-' + t.group" [class.gstart]="$index > 0 && shownTabs()[$index - 1].group !== t.group"
            [class.warn]="t.id === 'effects' && ed.routeWarn()" [attr.title]="t.id === 'effects' && ed.routeWarn() ? 'An effect is set up but can\'t be heard: see the warnings on the Effects tab' : null">
           @if (t.short) { <span class="long">{{ t.title }}</span><span class="short">{{ t.short }}</span> } @else { {{ t.title }} }@if (t.id === 'changes') { <span class="count" [class.some]="ed.changes().length">{{ ed.changes().length }}</span> }
         </a>
       }
     </nav>
     <div class="sendctl">
+      <mat-slide-toggle class="advtoggle" [checked]="advanced()" (change)="setAdvanced($event.checked)"
+        matTooltip="Show the TMT / Structure and Matrix Control tabs: how the four tones are combined and split across the keyboard, and the modulation matrix"><span class="long">Show advanced tabs</span><span class="short">Advanced</span></mat-slide-toggle>
       <mat-slide-toggle [checked]="ed.live()" (change)="ed.live.set($event.checked)"><span class="long">Send changes live</span><span class="short">Live</span></mat-slide-toggle>
       <button mat-flat-button class="send" (click)="ed.sendWhole()" [disabled]="!ed.connected()"><span class="long">Send whole sound + check</span><span class="short">Send + check</span></button>
     </div>
