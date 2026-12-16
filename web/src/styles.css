@@ -74,6 +74,7 @@ header { position: sticky; top: 0; z-index: 10; }
 .bar .name { font: 600 15px Archivo, sans-serif; color: #f4f0ff; background: rgb(12 8 32 / .72);
   border: 1px solid rgb(255 79 216 / .5); border-radius: var(--r); padding: 6px 10px; width: 150px; }
 .bar .name:focus-visible { outline: 2px solid #5ff8ff; outline-offset: 1px; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
+.bar .namebox { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #c9c3e6; }
 .status { font: 600 12px var(--mat-sys-body-small-font, inherit); padding: 5px 12px; border-radius: 999px; white-space: nowrap;
   background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); border: 1px solid var(--mat-sys-outline-variant); }
 .status.on { background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
@@ -359,6 +360,12 @@ footer .leds i.lit:last-of-type { background: #00e5ff; box-shadow: 0 0 8px #00e5
   --mat-button-filled-disabled-label-text-color: rgb(255 255 255 / .62); --mat-button-filled-disabled-container-color: rgb(255 255 255 / .1); }
 /* the two header switches look alike: a divider between them */
 .tabrow .advtoggle { padding-right: 14px; margin-right: 6px; border-right: 1px solid rgb(255 255 255 / .22); }
+/* on = a muted green track, off = a muted red one (user 2026-12-16): readable state at a glance, still subtle on the night purple */
+.tabrow .sendctl mat-slide-toggle {
+  --mat-slide-toggle-selected-track-color: #2f8a57; --mat-slide-toggle-selected-hover-track-color: #36a065; --mat-slide-toggle-selected-focus-track-color: #36a065; --mat-slide-toggle-selected-pressed-track-color: #36a065;
+  --mat-slide-toggle-selected-handle-color: #e6fff0; --mat-slide-toggle-selected-hover-handle-color: #fff; --mat-slide-toggle-selected-focus-handle-color: #fff; --mat-slide-toggle-selected-pressed-handle-color: #fff; --mat-slide-toggle-selected-icon-color: #1f6b41;
+  --mat-slide-toggle-unselected-track-color: rgb(196 64 72 / .32); --mat-slide-toggle-unselected-hover-track-color: rgb(196 64 72 / .42); --mat-slide-toggle-unselected-focus-track-color: rgb(196 64 72 / .42); --mat-slide-toggle-unselected-pressed-track-color: rgb(196 64 72 / .42);
+  --mat-slide-toggle-track-outline-color: #c4505a; --mat-slide-toggle-unselected-handle-color: #e8a5aa; --mat-slide-toggle-unselected-hover-handle-color: #f2bcc0; --mat-slide-toggle-unselected-focus-handle-color: #f2bcc0; --mat-slide-toggle-unselected-pressed-handle-color: #f2bcc0; }
 table.changes { max-width: 1100px; } table.changes td.tabcol { font-weight: 700; white-space: nowrap; }
 button.undo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; margin-right: 4px; vertical-align: -3px; }
 .copybar .hint { opacity: .8; }
@@ -375,6 +382,8 @@ button.undo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; s
   .bar .mat-mdc-outlined-button { padding: 0 9px; min-width: 0; }
   .tabrow .mat-mdc-tab-link { padding: 0 10px; min-width: 0; }
 }
+/* room for the Name caption at 1100 px */
+@media (max-width: 1199px) { .bar .name { width: 100px; padding: 6px 8px; } .mat-toolbar mat-select.slot { width: 128px; } }
 .mat-mdc-tab-link.warn::after { content: "⚠"; margin-left: 4px; color: var(--mat-sys-error); }
 
 /* Changes: plain table, setting names jump to the setting (changes.ts) */

@@ -5,7 +5,8 @@
     <button mat-flat-button class="connect" (click)="ed.connect()" [disabled]="ed.connected()">Connect</button>
     <button mat-stroked-button (click)="read()" [disabled]="!ed.connected()" [matTooltip]="tipOff('Read the sound the synth is playing now')">Read</button>
     <span class="sep"></span>
-    <input class="name" [value]="name()" (change)="rename($event)" maxlength="12" aria-label="Sound name" />
+    <label class="namebox" matTooltip="The sound's name (up to 12 characters): stored with it and used as the .a8e file name"><span>Name</span>
+      <input class="name" [value]="name()" (change)="rename($event)" maxlength="12" /></label>
     <span class="sep"></span>
     <mat-select class="slot" [value]="slot()" (selectionChange)="slot.set($event.value)" aria-label="Stored sound to load" panelClass="ax-panel"
       matTooltip="The 256 memory slots, with Roland's factory names (a slot may hold another sound: Load shows what's really there)">
