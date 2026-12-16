@@ -139,7 +139,11 @@ export class Editor {
         this.dropPending(p.block);
         const [block, type] = this.patch.restoreEffect(kind, this.original);
         this.sendNow(block.address, block.data); this.sendNow(type.address, type.data);
-      } else { this.transmit(this.patch.set(path, this.original.get(path), false)); this.followL(); }
+      } else {
+        const r = /^fm\.pat\.tone\[(\d)\]\.waveNumberR$/.exec(path); // undoing Wave R itself unticks "Same as L"
+        if (r) this.setSameWave(+r[1], false);
+        this.transmit(this.patch.set(path, this.original.get(path), false)); this.followL();
+      }
       this.bump();
     } catch (e) { this.fail(e); }
   }
@@ -157,7 +161,7 @@ export class Editor {
     if (!on || this.sameLR(t)) return;
     try { this.remember(null); this.followL(); this.bump(); this.last.set(`Tone ${t + 1} · Wave R = Wave L${this.sentNote()}`); } catch (e) { this.fail(e); }
   }
-  // after an undo or a new sound the box stays ticked only where R still equals L
+  // after an undo, Copy a tone, Revert all or a new sound the box stays ticked only where R still equals L
   private keepSame(all = false) { this.sameWave.set(new Set([0, 1, 2, 3].filter((t) => (all || this.sameWave().has(t)) && this.sameLR(t)))); }
   toggleLinked(t: number, on: boolean) {
     this.linked.update((s) => { const n = new Set(s); on ? n.add(t) : n.delete(t); return n; });
@@ -211,6 +215,7 @@ export class Editor {
       const { block, changes } = this.patch.copyTone(from, to);
       this.sendNow(block.address, block.data);
       changes.forEach((c: any) => this.transmit(c));
+      this.keepSame();
       this.bump();
       this.log(`copied Tone ${from + 1} to Tone ${to + 1}`);
       this.last.set(`Copied Tone ${from + 1} to Tone ${to + 1}${this.sentNote()}`);
@@ -220,6 +225,7 @@ export class Editor {
   revertAll() {
     this.remember(null);
     this.patch = this.original.clone();
+    this.keepSame();
     this.bump();
     if (this.connected()) this.sendWhole();
   }

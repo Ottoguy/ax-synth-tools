@@ -1,6 +1,6 @@
 # AX-Synth Web Editor
 
-Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor (except a few that are fixed or that the synth ignores), the everyday settings first (each section has a *Show expert settings* button for the rest), a signal-path diagram for the effects, undo for everything, sending/storing sounds to the synth, and a light or dark look (the Dark/Light button at the top right).
+Edit the sounds of your **Roland AX-Synth** keytar from your computer, live while you play. It has every sound setting of Roland's own AX-Synth Editor (except a few that are fixed or that the synth ignores), the everyday settings first (each section has a *Show expert settings* button for the rest), a signal-path diagram for the effects, undo for everything, sending/storing sounds to the synth, and a light or dark look (the Dark/Light button at the bottom right).
 
 ## What you need
 
@@ -48,13 +48,19 @@ The **?** button (*Start here*) at the end of the tabs explains everything in a 
 - **An effect is silent:** the diagram on the *Effects* tab shows why (e.g. nothing is sent to the reverb).
 - **Anything else:** tab *MIDI log* → *Copy log*, and include it when you report the problem.
 
-## Files in this folder
+## Classic editor (backup)
+
+The previous version of the editor is still included, as a backup until the new one has been tried on a real synth: the *Classic editor* link at the bottom, or `classic/` after the editor's address (online: https://ottoguy.github.io/ax-synth-tools/classic/). Both edit the same synth in the same safe way; use one at a time.
+
+## Files in this download
 
 | File | What it is |
 |---|---|
-| `index.html`, `style.css`, `app.js`, `patch.js`, `midi.js`, `sysex.js` | The editor itself (plain web page, no build step) |
+| `index.html`, `main-….js`, `chunk-….js`, `styles-….css`, `help.html`, `fonts/` | The editor itself |
 | `model.json` | All AX-Synth sound parameters, generated from Roland's own editor data |
+| `classic/` | The classic editor (backup) |
 | `Start-AX-Synth-Editor.bat`, `serve.ps1` | Windows launcher: a tiny local web server built into Windows |
 | `serve.py` | The same for Mac/Linux (Python 3) |
+| `LICENSE`, `3rdpartylicenses.txt` | Licences: ours, and of the libraries built into the editor |
 
 Part of **[ax-synth-tools](https://github.com/Ottoguy/ax-synth-tools)**. Not affiliated with or endorsed by Roland. Roland and AX-Synth are trademarks of Roland Corporation.

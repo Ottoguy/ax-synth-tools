@@ -1,4 +1,4 @@
-# Builds the downloadable editor (AX-Synth-Web-Editor.zip, the app/ folder only)
+# Builds the downloadable editor (AX-Synth-Web-Editor.zip: the web/ build, the classic editor under classic/, the launcher)
 # and attaches it to a GitHub Release. Trigger: push a tag like v1.0.0
 #   git tag v1.0.0 && git push origin v1.0.0
 # Stable download link for the newest release:
@@ -18,12 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the editor
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
       - name: Build zip (editor only)
         run: |
-          mkdir -p "dist/AX-Synth-Web-Editor"
-          cp app/README.md app/index.html app/style.css app/*.js app/model.json \
-             app/Start-AX-Synth-Editor.bat app/serve.ps1 app/serve.py LICENSE "dist/AX-Synth-Web-Editor/"
-          cp -r app/fonts "dist/AX-Synth-Web-Editor/fonts"
+          mkdir -p dist
+          cp -r web/dist/ax-synth-web/browser "dist/AX-Synth-Web-Editor"
+          cp app/README.md app/Start-AX-Synth-Editor.bat app/serve.ps1 app/serve.py LICENSE \
+             web/dist/ax-synth-web/3rdpartylicenses.txt "dist/AX-Synth-Web-Editor/"
           cd dist && zip -r AX-Synth-Web-Editor.zip AX-Synth-Web-Editor
       - name: Create or update the release
         env:

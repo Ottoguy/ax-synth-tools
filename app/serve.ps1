@@ -43,9 +43,14 @@ while ($true) {
     $method = 'GET'; $path = '/'
     if ($line -match '^(GET|HEAD) (\S+)') { $method = $Matches[1]; $path = $Matches[2] }
     $path = [Uri]::UnescapeDataString(($path -split '\?')[0])
-    if ($path -eq '/') { $path = '/index.html' }
+    if ($path.EndsWith('/')) { $path += 'index.html' }   # a folder (/, /classic/) serves its index.html
     $file = [System.IO.Path]::GetFullPath((Join-Path $root ($path.TrimStart('/'))))
-    if ($file.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $file -PathType Leaf)) {
+    $inside = $file.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+    $extra = ''
+    if ($inside -and (Test-Path -LiteralPath $file -PathType Container)) {
+      # /classic -> /classic/ so the page's relative links resolve inside the folder
+      $body = [byte[]]@(); $type = 'text/plain'; $status = '301 Moved Permanently'; $extra = "Location: $path/`r`n"
+    } elseif ($inside -and (Test-Path -LiteralPath $file -PathType Leaf)) {
       $body = [System.IO.File]::ReadAllBytes($file)
       $type = $types[[System.IO.Path]::GetExtension($file).ToLower()]
       if (-not $type) { $type = 'application/octet-stream' }
@@ -55,7 +60,7 @@ while ($true) {
       $type = 'text/plain'
       $status = '404 Not Found'
     }
-    $head = "HTTP/1.1 $status`r`nContent-Type: $type`r`nContent-Length: $($body.Length)`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n"
+    $head = "HTTP/1.1 $status`r`nContent-Type: $type`r`n$($extra)Content-Length: $($body.Length)`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n"
     $hb = [System.Text.Encoding]::ASCII.GetBytes($head)
     $stream.Write($hb, 0, $hb.Length)
     if ($method -ne 'HEAD') { $stream.Write($body, 0, $body.Length) }

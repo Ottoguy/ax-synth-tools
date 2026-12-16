@@ -3,7 +3,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Editor } from './editor.service';
 import { Section } from './section';
-import { Setting } from './setting';
 import { signalPath, toneOf, tonePath, TONE_HEAD } from './core';
 import { expertState } from './section';
 import { diagram, edgePaths } from './diagram';
@@ -21,7 +20,7 @@ const UNIT: Record<string, string> = { mfxOut: 'mfx', mfxCho: 'mfx', mfxRev: 'mf
 // is set: the panel switches to its unit if needed and its settings blink for 2.5 s (user 2026-12-14); a tone box opens the Tones tab.
 @Component({
   selector: 'ax-effects',
-  imports: [Section, Setting, Tones, NgTemplateOutlet],
+  imports: [Section, Tones, NgTemplateOutlet],
   template: `
     <ng-template #notes let-id>
       @if (id === 'fx.chorus' || id === 'fx.reverb') { @if (offNotes()[unitOf(id)]; as n) { <p class="offnote">{{ n }}</p> } }
@@ -109,9 +108,10 @@ export class Effects {
       if (!els.length) { this.ed.last.set(paths.length ? 'That setting isn\'t shown here.' : 'No tone is switched on.'); return; }
       els[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       (els[0].querySelector('mat-select, input') as HTMLElement | null)?.focus({ preventScroll: true });
-      for (const e of els) { e.classList.remove('blink'); void e.offsetWidth; e.classList.add('blink'); } // restart if still blinking
-      clearTimeout(this.blinkEnd);
-      this.blinkEnd = setTimeout(() => els.forEach((e) => e.classList.remove('blink')), 2600);
+      const off = () => document.querySelectorAll('.setting.blink').forEach((e) => e.classList.remove('blink'));
+      off(); clearTimeout(this.blinkEnd); // also an earlier click's settings
+      for (const e of els) { void e.offsetWidth; e.classList.add('blink'); } // restart if still blinking
+      this.blinkEnd = setTimeout(off, 2600);
     }, 60);
   }
   private blinkEnd: any;

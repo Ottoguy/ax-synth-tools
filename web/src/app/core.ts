@@ -173,7 +173,7 @@ export function idleReason(get: (path: string) => number, path: string) {
   const c = (n: string) => get(`fm.pat.common.${n}`), MONO = 0;
   if (path === 'fm.pat.common.legatoSwitch') return c('monoPoly') === MONO ? '' : 'Only in MONO';
   if (path === 'fm.pat.common.legatoRetrigger') return c('monoPoly') !== MONO ? 'Only in MONO' : c('legatoSwitch') ? '' : 'Only with legato ON';
-  if (/^fm\.pat\.common\.portamento(Mode|Type|Start|Time)$/.test(path)) return c('portamentoSwitch') ? '' : 'Only with portamento ON';
+  if (/^fm\.pat\.common\.portamento(Mode|Type|Start|Time)$/.test(path)) return c('portamentoSwitch') ? '' : 'Only with portamento ON (the switch above or the PORTAMENTO button)';
   return '';
 }
 export function webLayout(model: Model) {

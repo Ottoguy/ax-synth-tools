@@ -1,4 +1,3 @@
-@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/archivo-latin-var.woff2") format("woff2"); }
 :root {
   /* the one signal colour: a changed setting (Material tertiary = signal blue) */
   --changed: var(--mat-sys-tertiary);
@@ -6,7 +5,7 @@
   --st-pitch: light-dark(#4a74c0, #8eaee8); --st-filter: light-dark(#3d8a5c, #7cc79a); --st-amp: light-dark(#76689f, #b2a6dc);
   --st-lfo: light-dark(#2f8593, #73c3cf); --st-fx: light-dark(#a35d80, #dc9dbd);
   /* one colour per tone (user 2026-12-14): Effects diagram boxes + lines, tone column heads; brighter than the stage hues */
-  --tone1: light-dark(#d9462f, #ff8a74); --tone2: light-dark(#1f7fd1, #6cb8f0); --tone3: light-dark(#c98700, #f2c14e); --tone4: light-dark(#b8338a, #ec8cc8);
+  --tone1: light-dark(#d9462f, #ff8a74); --tone2: light-dark(#1f7fd1, #6cb8f0); --tone3: light-dark(#c98700, #f2c14e); --tone4: light-dark(#0e8f80, #4fd6c4);
 }
 html, body { height: 100%; }
 app-root, ax-section, ax-tones, ax-changes { display: block; }
@@ -48,7 +47,6 @@ header { position: sticky; top: 0; z-index: 10; }
   -webkit-mask-image: linear-gradient(to top, #000, transparent 90%); mask-image: linear-gradient(to top, #000, transparent 90%); }
 .bar.mat-toolbar::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none; opacity: .55;
   background: linear-gradient(90deg, #ff4fd8, #ff9a3c 35%, #ffe066 50%, #00e5ff 75%, #7a5cff); box-shadow: 0 0 10px rgb(255 79 216 / .7), 0 0 18px rgb(0 229 255 / .35); }
-.bar .sep { background: linear-gradient(180deg, transparent, rgb(255 79 216 / .7), rgb(0 229 255 / .7), transparent); }
 .bar .mat-mdc-outlined-button:not(:disabled) { --mat-button-outlined-outline-color: rgb(94 248 255 / .5); --mat-button-outlined-label-text-color: #eefcff;
   transition: box-shadow 140ms, border-color 140ms; }
 .bar .mat-mdc-outlined-button:not(:disabled):is(:hover, :focus-visible) { border-color: #5ff8ff; box-shadow: 0 0 10px rgb(0 229 255 / .5), inset 0 0 8px rgb(0 229 255 / .2); }
@@ -72,7 +70,7 @@ header { position: sticky; top: 0; z-index: 10; }
 .tabrow .sendctl .send:not(:disabled) { background-image: linear-gradient(90deg, #00e5ff, #5ff8ff); --mat-button-filled-label-text-color: #06121f; font-weight: 700; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
 .tabrow .sendctl .send:not(:disabled):is(:hover, :focus-visible) { box-shadow: 0 0 16px rgb(0 229 255 / .85), 0 0 3px #fff; }
 .bar .status.on { color: #5ff8ff; border-color: rgb(94 248 255 / .7); box-shadow: 0 0 8px rgb(0 229 255 / .45); background: rgb(0 40 60 / .5); }
-.bar .sep { flex: 0 0 1px; align-self: stretch; margin: 6px 6px; background: var(--mat-sys-outline-variant); }
+.bar .sep { flex: 0 0 1px; align-self: stretch; margin: 6px 6px; background: linear-gradient(180deg, transparent, rgb(255 79 216 / .7), rgb(0 229 255 / .7), transparent); }
 .bar .name { font: 600 15px Archivo, sans-serif; color: #f4f0ff; background: rgb(12 8 32 / .72);
   border: 1px solid rgb(255 79 216 / .5); border-radius: var(--r); padding: 6px 10px; width: 150px; }
 .bar .name:focus-visible { outline: 2px solid #5ff8ff; outline-offset: 1px; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
@@ -104,6 +102,7 @@ footer .mat-mdc-outlined-button { --mat-button-outlined-outline-color: rgb(94 24
 footer .mat-mdc-outlined-button:is(:hover, :focus-visible) { border-color: #5ff8ff; box-shadow: 0 0 10px rgb(0 229 255 / .5); }
 footer .last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9c3e6; }
 footer .note { color: #c9c3e6; border: 0; background: none; padding: 0; max-width: none; }
+footer .classic { color: #c9c3e6; white-space: nowrap; } footer .classic:is(:hover, :focus-visible) { color: #5ff8ff; }
 footer .verify.ok { color: #7fd39d; } footer .verify.bad { color: #ff8a8a; } footer .verify.busy { color: #5ff8ff; }
 svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mat-mdc-icon-button svg { width: 18px; height: 18px; }
@@ -225,15 +224,15 @@ button.danger:not(:disabled) { background: var(--mat-sys-error); color: var(--ma
 /* Common tab: cards in two fixed columns; one column (in reading order) below 1200 px */
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding-top: 16px; }
 .cards > .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-@media (max-width: 1199px) { .cards { display: flex; flex-direction: column; } .cards > .col { display: contents; } }
+@media (max-width: 899px) { .cards { display: flex; flex-direction: column; } .cards > .col { display: contents; } }
 .cards .sec.card, .ctlgrid > .sec.ctl { border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--r); padding: 14px 16px 16px; background: var(--mat-sys-surface-container-lowest); }
 .cards .grid { grid-template-columns: minmax(0, 1fr); }
 /* a setting that does nothing right now (core.ts idleReason): faded, the reason under it */
-.setting[data-idle] { opacity: .55; }
-.setting[data-idle]:is(:hover, :focus-within) { opacity: 1; }
+.setting[data-idle] > * { opacity: .5; }
+.setting[data-idle]:is(:hover, :focus-within) > * { opacity: 1; }
 .setting[data-idle]::after { content: attr(data-idle); grid-column: 1 / -1; margin-top: -6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .ctlgrid { columns: 2; column-gap: 16px; padding-top: 16px; } /* columns, not a grid: a card starts right under the one above it */
-@media (max-width: 1199px) { .ctlgrid { columns: 1; } }
+@media (max-width: 899px) { .ctlgrid { columns: 1; } }
 .ctlgrid > .sec.ctl { break-inside: avoid; margin-bottom: 16px; }
 .ctl h3 { font-size: 14px; font-weight: 650; margin: 16px 0 6px; }
 .ctl .sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
@@ -355,14 +354,19 @@ footer .leds i.lit:last-of-type { background: #00e5ff; box-shadow: 0 0 8px #00e5
 .ax-help .mat-mdc-dialog-surface { background: var(--mat-sys-surface-container-high); border: 1px solid var(--mat-sys-outline-variant); box-shadow: 0 10px 30px rgb(0 0 0 / .22); }
 .ax-help .close { flex: none; width: 28px; height: 28px; border: 0; background: none; color: var(--mat-sys-on-surface-variant); font-size: 20px; line-height: 1; cursor: pointer; border-radius: 50%; }
 .ax-help .close:hover { background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface); }
-.bar .mat-mdc-outlined-button:disabled { color: rgb(255 255 255 / .58); border-color: rgb(255 255 255 / .22); }
-html:not(.dark) .bar .mat-mdc-outlined-button:disabled { color: rgb(255 255 255 / .58); }
+/* disabled header buttons: still readable on the night purple (the tooltip says what's missing) */
+.bar, .tabrow { --mat-button-outlined-disabled-label-text-color: rgb(255 255 255 / .62); --mat-button-outlined-disabled-outline-color: rgb(255 255 255 / .3);
+  --mat-button-filled-disabled-label-text-color: rgb(255 255 255 / .62); --mat-button-filled-disabled-container-color: rgb(255 255 255 / .1); }
+/* the two header switches look alike: a divider between them */
+.tabrow .advtoggle { padding-right: 14px; margin-right: 6px; border-right: 1px solid rgb(255 255 255 / .22); }
 table.changes { max-width: 1100px; } table.changes td.tabcol { font-weight: 700; white-space: nowrap; }
 button.undo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; margin-right: 4px; vertical-align: -3px; }
 .copybar .hint { opacity: .8; }
 .short { display: none; }
-@media (max-width: 1199px) { .long { display: none; } .short { display: inline; } .mat-toolbar mat-select.slot { width: 160px; } .bar .name { width: 130px; } }
-@media (max-width: 1199px) {
+/* compact header up to 1799 px: with the logo, the switches and the advanced tabs, long labels wrap the header and
+   push tabs out of view (checked at 1210, 1400, 1600 px) */
+@media (max-width: 1799px) { .long { display: none; } .short { display: inline; } .mat-toolbar mat-select.slot { width: 160px; } .bar .name { width: 130px; } }
+@media (max-width: 1799px) {
   /* status stays (it carries errors) but truncates; tighter header and tabs so 1100 px keeps 2 header rows */
   .bar .name { width: 110px; } .mat-toolbar mat-select.slot { width: 150px; }
   .bar.mat-toolbar { gap: 4px; }

@@ -6,6 +6,8 @@
     <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- here, not in styles.css: a relative url that follows <base>, so the site also works under a sub-path (GitHub Pages) -->
+    <style>@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/archivo-latin-var.woff2") format("woff2"); }</style>
     <!-- theme before paint (same key as the current editor) -->
     <script>try { if (localStorage.getItem("axsynth.theme") === "dark") document.documentElement.classList.add("dark"); } catch {}</script>
   </head>

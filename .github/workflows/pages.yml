@@ -1,11 +1,11 @@
-# Publishes the web editor (app/) to GitHub Pages: https://ottoguy.github.io/ax-synth-tools/
+# Publishes the web editor (web/, Angular; the classic app/ editor as a backup under classic/) to GitHub Pages: https://ottoguy.github.io/ax-synth-tools/
 # One-time setup: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 name: Publish web editor (GitHub Pages)
 
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/pages.yml"]
+    paths: ["app/**", "web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,11 +25,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the editor (web/ build output, with classic/ copied in by scripts/sync-assets.mjs)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
       - name: Prepare site (the editor only)
         run: |
-          mkdir site
-          cp app/index.html app/style.css app/*.js app/model.json site/
-          cp -r app/fonts site/fonts
+          cp -r web/dist/ax-synth-web/browser site
+          cp web/dist/ax-synth-web/3rdpartylicenses.txt site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

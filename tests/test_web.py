@@ -983,6 +983,53 @@ console.log(JSON.stringify(out));
 """
 
 
+IDLE = r"""
+const [root] = process.argv.slice(2), fs = await import("fs"), url = (f) => `file:///${root}/${f}`;
+const core = await import(url("web/src/app/core.ts")), model = JSON.parse(fs.readFileSync(`${root}/app/model.json`, "utf8"));
+const C = (n) => `fm.pat.common.${n}`, idle = ["legatoSwitch", "legatoRetrigger", "portamentoMode", "portamentoType", "portamentoStart", "portamentoTime"];
+const cases = {}, others = [];
+for (const mono of [0, 1]) for (const leg of [0, 1]) for (const por of [0, 1]) {
+  const v = { [C("monoPoly")]: mono, [C("legatoSwitch")]: leg, [C("portamentoSwitch")]: por }, get = (p) => v[p] ?? 0;
+  cases[`${mono}${leg}${por}`] = Object.fromEntries(idle.map((n) => [n, core.idleReason(get, C(n))]));
+  for (const p of Object.keys(model.params)) if (p.startsWith("fm.pat.") && !idle.map(C).includes(p) && core.idleReason(get, p)) others.push(p);
+}
+console.log(JSON.stringify({ cases, others }));
+"""
+
+# editor.service.ts's Editor class run in Node: the class body cut out, types stripped, Angular's signal/computed and the
+# MIDI Synth replaced by stand-ins (connected, live; sends recorded, nothing leaves Node).
+SAME_AS_L = r"""
+const [root] = process.argv.slice(2), fs = await import("fs"), { stripTypeScriptTypes } = await import("node:module");
+const read = (f) => fs.readFileSync(`${root}/${f}`, "utf8"), url = (f) => `file:///${root}/${f}`;
+const core = await import(url("web/src/app/core.ts")), model = core.webLayout(JSON.parse(read("app/model.json")));
+const s = read("web/src/app/editor.service.ts");
+const cls = stripTypeScriptTypes(s.slice(s.indexOf("export class Editor")).replace(/^export /, ""));
+const signal = (v) => Object.assign(() => v, { set: (x) => { v = x; }, update: (f) => { v = f(v); } }), computed = (f) => f;
+const names = ["Patch", "buildDT1", "buildUserPatchDT1", "userPatchAddress", "addrToInt", "decodeValue", "display", "hex", "patchMessages", "labelOf", "toneOf", "effectKindOf", "axisFrac", "routing", "webLayout"];
+function Synth() { this.send = async () => {}; }
+globalThis.performance ??= { now: () => Date.now() };
+const Editor = new Function("signal", "computed", "Synth", ...names, cls + "; return Editor;")(signal, computed, Synth, ...names.map((n) => core[n]));
+const ed = new Editor(); ed.model = model; ed.systemValues = () => null; ed.setPatch(core.Patch.initial(model));
+const W = (t, x) => `fm.pat.tone[${t}].waveNumber${x}`, st = () => [0, 1, 2, 3].map((t) => `${ed.get(W(t, "L"))}/${ed.get(W(t, "R"))}${ed.sameWave().has(t) ? "*" : ""}`).join(" ");
+const step = () => { ed.lastStep = { key: null, t: 0 }; }; // each action its own undo step (no 1 s merge)
+const out = { init: st() };
+const withWaves = (w) => { const p = core.Patch.initial(model); w.forEach(([l, r], t) => { p.setWave(W(t, "L"), l); p.setWave(W(t, "R"), r); }); return p; };
+ed.setPatch(withWaves([[5, 5], [7, 9]])); out.loaded = st();
+ed.setSameWave(1, true); out.tick = st();
+ed.undo(); out.tickUndo = st();
+ed.setSameWave(1, true); step();
+ed.toggleLinked(1, true); ed.toggleLinked(0, true); ed.toggleLinked(2, true); ed.set(W(1, "L"), 12); step(); out.follow = st();
+ed.toggleLinked(1, false); ed.toggleLinked(0, false); ed.toggleLinked(2, false);
+ed.reset(W(0, "L")); step(); out.resetL = st();
+ed.undo(); ed.undo(); ed.undo(); out.undoApart = st();
+// the cases a ticked box must survive: copy from a tone with R != L into a ticked tone; Revert all to R != L
+const levelEdit = (t) => { const r = ed.get(W(t, "R")); ed.set("fm.pat.common.patchLevel", 100 + Math.floor(Math.random() * 20)); step(); return ed.get(W(t, "R")) !== r; };
+ed.setPatch(withWaves([[5, 9], [3, 3]])); ed.copyTone(0, 1); step(); out.copy = { after: st() }; out.copy.waveRChangedByLevelEdit = levelEdit(1);
+ed.setPatch(withWaves([[5, 9]])); ed.setSameWave(0, true); step(); ed.revertAll(); out.revert = { after: st() }; out.revert.waveRChangedByLevelEdit = levelEdit(0);
+console.log(JSON.stringify(out));
+"""
+
+
 @unittest.skipUnless(NODE and (ROOT / "web/src/app/core.ts").exists(), "node or web/ not present")
 class WebAngularCore(unittest.TestCase):
     def _run(self, script):
@@ -1052,6 +1099,47 @@ class WebAngularCore(unittest.TestCase):
                     user.append((f.name, src[:m.start()].rfind("async storeInSlot(") > src[:m.start()].rfind("\n  async ")))
         self.assertEqual(len(sends), 4)  # throttled edits, immediate blocks, Store, Send whole sound
         self.assertEqual(user, [("editor.service.ts", True)])
+
+    def test_idle_reason_follows_the_editor_manual(self):
+        """core.ts idleReason (settings faded with a reason, user 2026-12-14) on every MONO/POLY x LEGATO SW x
+        PORTAMENTO SW state: Editor manual (editor-manual.pdf.txt l.1174) 'LEGATO SW is valid when the Mono/Poly
+        parameter is set to MONO'; l.1207 'LEGATO RETRIGGER is valid when the Mono/Poly is set to MONO and the
+        LEGATO SW is set to ON'; portamento MODE/TYPE/START/TIME only act with portamento SW ON (l.1229). MONO = raw 0
+        (Script.xml enum MONO, POLY). Every other fm.pat value is never faded."""
+        out = self._run(IDLE)
+        exp = {}
+        for mono in (0, 1):
+            for leg in (0, 1):
+                for por in (0, 1):
+                    k = f"{mono}{leg}{por}"
+                    exp[k] = {"legatoSwitch": "" if mono == 0 else "Only in MONO",
+                              "legatoRetrigger": "Only in MONO" if mono else ("" if leg else "Only with legato ON"),
+                              **{f"portamento{n}": "" if por else "Only with portamento ON (the switch above or the PORTAMENTO button)" for n in ("Mode", "Type", "Start", "Time")}}
+        self.assertEqual(out["cases"], exp)
+        self.assertEqual(out["others"], [])
+
+    def test_same_as_l(self):
+        """editor.service.ts 'Same as L' (user 2026-12-14): ticking copies Wave L to Wave R as one undo step (undo brings R
+        back and unticks), R then follows every Wave L edit (also via Edit together and a reset of L), a new sound ticks
+        exactly the tones whose R = L (INIT: L 1 / R 0, InitialData.a8e: none), and an undo to R != L unticks."""
+        out = self._run(SAME_AS_L)
+        self.assertEqual(out["init"], "1/0 1/0 1/0 1/0")
+        self.assertEqual(out["loaded"], "5/5* 7/9 1/0 1/0")
+        self.assertEqual(out["tick"], "5/5* 7/7* 1/0 1/0")
+        self.assertEqual(out["tickUndo"], "5/5* 7/9 1/0 1/0")
+        self.assertEqual(out["follow"], "12/12* 12/12* 12/0 1/0")  # tones 1-3 edited together; tone 3 isn't ticked
+        self.assertEqual(out["resetL"], "5/5* 12/12* 12/0 1/0")
+        self.assertEqual(out["undoApart"], "5/5* 7/9 1/0 1/0")  # back before the tick: R != L, box unticked
+
+    def test_same_as_l_holds_after_copy_tone_and_revert_all(self):
+        """A ticked 'Same as L' box must mean R = L after every action, and an unrelated edit must never change a Wave R.
+        Copy a tone (from one with R != L) and Revert all (to a sound with R != L) leave the box ticked with R != L, and
+        the next edit of anything then rewrites (and sends) Wave R. Found by test-reviewer 2026-12-16."""
+        out = self._run(SAME_AS_L)
+        for case in ("copy", "revert"):
+            ticked_apart = [t for t in out[case]["after"].split() if t.endswith("*") and t[:-1].split("/")[0] != t[:-1].split("/")[1]]
+            self.assertEqual(ticked_apart, [], f"{case}: {out[case]}")
+            self.assertEqual(out[case]["waveRChangedByLevelEdit"], False, f"{case}: {out[case]}")
 
 
 if __name__ == "__main__":

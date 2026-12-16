@@ -23,7 +23,7 @@ const FX = (k: number) => ({ src: `fm.pat.mfx.mfxControl${k}Source`, path: `fm.p
         <h2>{{ s.title }}</h2>
         <p class="help">{{ s.help }}</p>
         <p class="sum">
-          @for (x of s.sum; track $index) { <span class="chip" [class.dead]="x.dead" [title]="x.dead ? 'Amount 0: this routing does nothing' : ''">{{ x.t }}</span> }
+          @for (x of s.sum; track $index) { <span class="chip" [class.dead]="x.dead" [title]="x.dead ? (x.t.startsWith('Pitch') ? 'No playing tone follows the ribbon' : 'Amount 0: this routing does nothing') : ''">{{ x.t }}</span> }
           @empty { @if (!s.quiet) { <span class="none">Nothing in this sound reacts to it.</span> } }
         </p>
         @if (s.note) { <p class="note">{{ s.note }}</p> }
@@ -146,7 +146,8 @@ export class Controllers {
     const bend = (k: string) => this.ed.shown(`fm.pat.common.pitchBendRange${k}`, this.ed.get(`fm.pat.common.pitchBendRange${k}`));
     const ribbon = card('Ribbon (touch controller)', 'Slide along the ribbon to bend the pitch (it sends pitch bend), in semitones. Matrix and MFX controls with the source PITCH BEND follow it too.',
       SRC_RIBBON, '', { fixed: [{ path: 'fm.pat.common.pitchBendRangeUp', name: 'Bend up (right)' }, { path: 'fm.pat.common.pitchBendRangeDown', name: 'Bend down (left)' }], tones: true });
-    ribbon.sum = [{ t: `Pitch ${bend('Down')} / +${bend('Up')}`, dead: false }, ...ribbon.sum];
+    const bends = [0, 1, 2, 3].some((t) => this.ed.get(`fm.pat.tmt.tmtToneSwitch[${t}]`) && this.ed.get(this.bender(t)));
+    ribbon.sum = [{ t: `Pitch ${bend('Down')} / +${bend('Up')}`, dead: !bends }, ...ribbon.sum];
     const mod = card('Modulation bar', 'The bar on the neck sends CC01. What it changes in this sound, and how much (−63…+63; negative = the other way).',
         SRC_MOD, 'This sound has no mod-bar routing (no Matrix Control with source CC01).');
     return [

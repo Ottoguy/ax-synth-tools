@@ -10,7 +10,7 @@ A **web editor for the Roland AX-Synth keytar**, and the reverse-engineering res
 | **Download it** (works offline) | **[AX-Synth-Web-Editor.zip](https://github.com/Ottoguy/ax-synth-tools/releases/latest/download/AX-Synth-Web-Editor.zip)**: unzip, then double-click `Start-AX-Synth-Editor.bat` (Windows) |
 | **How to use it** | [app/README.md](app/README.md), and the *?* (Start here) button inside the editor |
 
-You need an AX-Synth connected by USB and Edge or Chrome. **You don't need anything else in this repository**: the editor is only the [`app/`](app/) folder.
+You need an AX-Synth connected by USB and Edge or Chrome. **You don't need anything else in this repository.** The editor is built from [`web/`](web/) (Angular); the previous editor, [`app/`](app/), is still included as a backup at [`classic/`](https://ottoguy.github.io/ax-synth-tools/classic/) until the new one has been tried on a real synth.
 
 It has:
 - all sound parameters of Roland's AX-Synth Editor
@@ -24,7 +24,8 @@ It has:
 
 | Folder / file | Part of | What it is |
 |---|---|---|
-| **[`app/`](app/)** | **The product** | The web editor, self-contained: this is what the download contains |
+| **[`web/`](web/)** | **The product** | The web editor (Angular). Its build output is what the download and the online version contain |
+| [`app/`](app/) | Product (backup) | The classic web editor (plain JS, no build step), shipped as `classic/`; its `patch.js`, `sysex.js` and `midi.js` are also used by `web/`, and `model.json` is generated here |
 | [`knowledge/`](knowledge/) | Knowledge base | What every AX-Synth parameter and effect does (from Roland's manuals), plus sound-design knowledge (which settings make which sounds). Written for people and LLMs |
 | [`research/`](research/) | Research | Reverse-engineering reports ([`research/REPORT.md`](research/REPORT.md) is the overview), analysis tools (`research/tools/`), generated data (`research/generated/`) |
 | [`src/axsynth/`](src/axsynth/) | Research (library) | Python library: the AX-Synth data model, SysEx encoding/decoding, knowledge lookup. Used by the tools and to generate `app/model.json` |
@@ -40,10 +41,10 @@ The long-term goal: describe a sound in plain language, and an AI builds it on t
 
 - **Python 3** (standard library only) for the research tools and tests: `py -3 -m unittest discover -s tests` (Windows) or `python3 -m unittest discover -s tests`. The web-editor tests also need **Node.js**.
 - After changing the data model or the knowledge base, regenerate the editor's data with `python research/tools/build_web_model.py` (writes `app/model.json`; a test fails if it's stale).
-- Run the editor from the repo: `app/Start-AX-Synth-Editor.bat`, or `python3 app/serve.py`.
+- Run the editor from the repo: `cd web`, `npm install` once, then `npm start` (http://localhost:4200; the classic editor at /classic/). `npm run build` writes `web/dist/ax-synth-web/browser/`, which is what gets published. The classic editor alone: `app/Start-AX-Synth-Editor.bat`, or `python3 app/serve.py`.
 - Publishing:
-  - Every push to `main` that changes `app/` updates the online version (GitHub Pages).
-  - Pushing a tag like `v1.0.0` builds a new downloadable zip (GitHub Releases).
+  - Every push to `main` that changes `web/` or `app/` builds `web/` and updates the online version (GitHub Pages).
+  - Pushing a tag like `v1.0.0` builds a new downloadable zip (GitHub Releases): the `web/` build plus the launcher from `app/`.
   - Both are GitHub Actions in [`.github/workflows/`](.github/workflows/).
 
 ## License and credits
