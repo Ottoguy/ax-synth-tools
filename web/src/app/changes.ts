@@ -14,7 +14,7 @@ import { labelOf, toneOf, tonePath, TONE_HEAD } from './core';
   imports: [MatButtonModule],
   template: `
     <section class="sec">
-      <h2>Changes ({{ ed.changes().length }})</h2>
+      <h2 data-icon="changes">Changes ({{ ed.changes().length }})</h2>
       @if (!ed.changes().length) { <p class="help">No changes since the sound was read, loaded, opened or started new.</p> }
       @else {
         <table class="changes">
@@ -34,7 +34,7 @@ import { labelOf, toneOf, tonePath, TONE_HEAD } from './core';
       }
     </section>
     <section class="sec sendbox">
-      <h2>Summary</h2>
+      <h2 data-icon="summary">Summary</h2>
       <p><b>{{ ed.changes().length }}</b> change{{ ed.changes().length === 1 ? '' : 's' }} to "<b>{{ ed.patch.name() }}</b>".
         {{ !ed.connected() ? "The editor isn't connected, so nothing has been sent yet."
            : ed.live() ? 'Your changes were sent live, one at a time, so the synth should already sound like this.'

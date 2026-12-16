@@ -32,7 +32,7 @@ const UNIT: Record<string, string> = { mfxOut: 'mfx', mfxCho: 'mfx', mfxRev: 'mf
     </ng-template>
     <div class="fxtop">
     <section class="sec routingbox" data-stage="fx">
-      <h2>Signal path</h2>
+      <h2 data-icon="signal">Signal path</h2>
       <p class="help">Click MFX, Chorus/Delay or Reverb to show its settings in the framed panel (a tone box opens the Tones tab); click an <u>underlined value</u> to see where it's set (it blinks).</p>
       @if (warnings().length) { <ul class="routing">@for (w of warnings(); track w) { <li class="warn">{{ w }}</li> }</ul> }
       <div class="diagwrap" [innerHTML]="svg()" (click)="click($event)" (keydown.enter)="key($event)" (keydown.space)="key($event)"></div>
@@ -48,7 +48,7 @@ const UNIT: Record<string, string> = { mfxOut: 'mfx', mfxCho: 'mfx', mfxRev: 'mf
     <!-- the selected unit's main settings beside the diagram, one setting per row, framed like its box -->
     <div class="side">
       @for (s of sections(); track s.id) {
-        <ax-section data-stage="fx" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''">
+        <ax-section data-stage="fx" [attr.data-icon]="s.id.replace('type.', 'fx.')" [title]="s.title" [help]="s.help" [more]="s.more || ''" [params]="s.params" [key]="s.key || ''">
           <ng-container *ngTemplateOutlet="notes; context: { $implicit: s.id }" />
         </ax-section>
       }

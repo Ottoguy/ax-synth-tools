@@ -48,7 +48,7 @@ const TONES = [0, 1, 2, 3];
       </div>
     </div>
     @for (s of sections(); track s.id) {
-      <section class="sec tsec" [id]="'tsec-' + s.id" [attr.data-stage]="s.stage">
+      <section class="sec tsec" [id]="'tsec-' + s.id" [attr.data-stage]="s.stage" [attr.data-icon]="s.id">
         <div class="lab">
           <h2>{{ s.title }}
             @if (s.help) { <button mat-icon-button class="q" [matTooltip]="s.help" matTooltipClass="ax-tip" aria-label="About this section">?</button> }

@@ -19,7 +19,7 @@ const FX = (k: number) => ({ src: `fm.pat.mfx.mfxControl${k}Source`, path: `fm.p
   template: `
     <div class="ctlgrid">
     @for (s of sections(); track s.title) {
-      <section class="sec ctl">
+      <section class="sec ctl" [attr.data-icon]="s.title">
         <h2>{{ s.title }}</h2>
         <p class="help">{{ s.help }}</p>
         <p class="sum">
@@ -62,7 +62,7 @@ const FX = (k: number) => ({ src: `fm.pat.mfx.mfxControl${k}Source`, path: `fm.p
     }
     @if (other(); as o) {
       <section class="sec ctl">
-        <h2>Other sources</h2>
+        <h2 data-icon="Other sources">Other sources</h2>
         <p class="help">Routings driven by something other than the four controllers above (an external CC, velocity, an LFO, …), and the MFX controls this sound doesn't use yet.</p>
         @for (g of o.mx; track g.src) {
           <h3>Matrix control {{ g.k }}</h3>
