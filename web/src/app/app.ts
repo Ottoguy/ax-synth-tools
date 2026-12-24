@@ -62,7 +62,7 @@ export class App {
   // a refused or unchanged name: the field shows the stored name again
   rename(e: Event) { const box = e.target as HTMLInputElement; this.ed.rename(box.value); box.value = this.ed.patch.name(); }
   store() { this.dialog.open(StoreDialog, { width: '620px', autoFocus: 'dialog' }); }
-  // "Start here" (public/help.html, copied from app/index.html by scripts/sync-assets.mjs; our own text)
+  // "Start here" (public/help.html; our own text)
   readonly helpHtml = signal<any>('');
   private san = inject(DomSanitizer);
   readonly dark = signal(document.documentElement.classList.contains('dark'));

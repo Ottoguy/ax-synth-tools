@@ -91,6 +91,5 @@
   <span class="last">{{ ed.last() }}</span>
   @if (ed.verify(); as v) { <span class="verify" [class]="v.kind">{{ v.text }}</span> }
   <span class="note">Edits go to the <b>working copy</b> · only Store changes a stored sound</span>
-  <a class="classic" href="classic/" matTooltip="The previous editor, kept as a backup until this one has been tried on the synth">Classic editor</a>
   <button mat-stroked-button (click)="toggleTheme()">{{ dark() ? 'Light' : 'Dark' }}</button>
 </footer>

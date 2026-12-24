@@ -1,4 +1,4 @@
-// @ts-nocheck: port of app/app.js diagram() and edgePaths() (Effects signal path), same boxes, arrows and labels;
+// @ts-nocheck: port of the former classic editor's diagram() and edgePaths() (app/app.js, removed 2026-12-24; see git history) (Effects signal path), same boxes, arrows and labels;
 // roomier layout and rounded, tinted boxes (user 2026-12-14). Tone boxes, MFX, Chorus/Delay, Reverb, OUTPUT; arrows
 // dotted at 0, else solid and thicker with the value. data-go on boxes selects the unit shown beside the diagram (or opens the Tones tab); data-edit on labels opens an editor.
 import { display, signalPath } from '../../../app/patch.js';

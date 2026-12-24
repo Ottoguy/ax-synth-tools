@@ -43,12 +43,12 @@ while ($true) {
     $method = 'GET'; $path = '/'
     if ($line -match '^(GET|HEAD) (\S+)') { $method = $Matches[1]; $path = $Matches[2] }
     $path = [Uri]::UnescapeDataString(($path -split '\?')[0])
-    if ($path.EndsWith('/')) { $path += 'index.html' }   # a folder (/, /classic/) serves its index.html
+    if ($path.EndsWith('/')) { $path += 'index.html' }   # a folder (/, /sub/) serves its index.html
     $file = [System.IO.Path]::GetFullPath((Join-Path $root ($path.TrimStart('/'))))
     $inside = $file.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
     $extra = ''
     if ($inside -and (Test-Path -LiteralPath $file -PathType Container)) {
-      # /classic -> /classic/ so the page's relative links resolve inside the folder
+      # /sub -> /sub/ so the page's relative links resolve inside the folder
       $body = [byte[]]@(); $type = 'text/plain'; $status = '301 Moved Permanently'; $extra = "Location: $path/`r`n"
     } elseif ($inside -and (Test-Path -LiteralPath $file -PathType Leaf)) {
       $body = [System.IO.File]::ReadAllBytes($file)

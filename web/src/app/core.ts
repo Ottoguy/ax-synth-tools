@@ -1,4 +1,4 @@
-// The editor's tested, DOM-free core is shared with the current editor (app/): patch model,
+// The editor's tested, DOM-free core is kept as plain JS modules in app/: patch model,
 // value codec and SysEx builders (Temporary-only guard in sysex.js), Web MIDI (midi.js).
 // Only the screens are rebuilt in Angular (user 2026-12-13); nothing here sends MIDI.
 // @ts-ignore: plain JS modules, typed loosely on purpose

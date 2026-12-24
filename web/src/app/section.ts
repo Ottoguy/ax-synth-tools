@@ -4,7 +4,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Editor } from './editor.service';
 import { Setting } from './setting';
 
-// Per-section expert settings, remembered by section title (same localStorage key as app/).
+// Per-section expert settings, remembered by section title (same localStorage key as the former classic editor).
 const KEY = 'axsynth.xopen';
 const openSet = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
 const ALL = new URLSearchParams(location.search).has('expert'); // ?expert: every section open (app.js)

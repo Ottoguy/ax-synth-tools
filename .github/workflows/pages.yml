@@ -1,4 +1,4 @@
-# Publishes the web editor (web/, Angular; the classic app/ editor as a backup under classic/) to GitHub Pages: https://ottoguy.github.io/ax-synth-tools/
+# Publishes the web editor (web/, Angular) to GitHub Pages: https://ottoguy.github.io/ax-synth-tools/
 # One-time setup: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 name: Publish web editor (GitHub Pages)
 
@@ -30,7 +30,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Build the editor (web/ build output, with classic/ copied in by scripts/sync-assets.mjs)
+      - name: Build the editor (web/ build output)
         working-directory: web
         run: |
           npm ci

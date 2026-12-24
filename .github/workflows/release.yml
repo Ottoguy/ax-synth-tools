@@ -1,4 +1,4 @@
-# Builds the downloadable editor (AX-Synth-Web-Editor.zip: the web/ build, the classic editor under classic/, the launcher)
+# Builds the downloadable editor (AX-Synth-Web-Editor.zip: the web/ build and the launcher)
 # and attaches it to a GitHub Release. Trigger: push a tag like v1.0.0
 #   git tag v1.0.0 && git push origin v1.0.0
 # Stable download link for the newest release:

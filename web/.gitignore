@@ -46,5 +46,3 @@ Thumbs.db
 # copied from ../app by scripts/sync-assets.mjs
 /public/model.json
 /public/fonts/
-/public/help.html
-/public/classic/

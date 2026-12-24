@@ -48,17 +48,12 @@ The **?** button (*Start here*) at the end of the tabs explains everything in a 
 - **An effect is silent:** the diagram on the *Effects* tab shows why (e.g. nothing is sent to the reverb).
 - **Anything else:** tab *MIDI log* → *Copy log*, and include it when you report the problem.
 
-## Classic editor (backup)
-
-The previous version of the editor is still included, as a backup until the new one has been tried on a real synth: the *Classic editor* link at the bottom, or `classic/` after the editor's address (online: https://ottoguy.github.io/ax-synth-tools/classic/). Both edit the same synth in the same safe way; use one at a time.
-
 ## Files in this download
 
 | File | What it is |
 |---|---|
 | `index.html`, `main-….js`, `chunk-….js`, `styles-….css`, `help.html`, `fonts/` | The editor itself |
 | `model.json` | All AX-Synth sound parameters, generated from Roland's own editor data |
-| `classic/` | The classic editor (backup) |
 | `Start-AX-Synth-Editor.bat`, `serve.ps1` | Windows launcher: a tiny local web server built into Windows |
 | `serve.py` | The same for Mac/Linux (Python 3) |
 | `LICENSE`, `3rdpartylicenses.txt` | Licences: ours, and of the libraries built into the editor |

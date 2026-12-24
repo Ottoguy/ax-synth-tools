@@ -15,7 +15,7 @@ You keep the code readable, lean and not over-engineered. Use the **ponytail** s
 ## What lean means here (CLAUDE.md wins over generic advice)
 
 - `CLAUDE.md` §1: "Keep code evidence-driven and small; no speculative application code." Not built on purpose: AI preset generator, big-knob GUI. Flag anything that drifts toward them unrequested.
-- Match the surrounding code: vanilla JS ES modules in `app/` (no build step, no frameworks, no dependencies), stdlib-only Python in `src/` and `research/tools/`. A new dependency is a finding.
+- Match the surrounding code: Angular standalone components with signals in `web/` (its existing dependencies only), vanilla JS ES modules in `app/` (no build step), stdlib-only Python in `src/` and `research/tools/`. A new dependency is a finding.
 - **Never propose removing or weakening:** the Temporary-only `buildDT1` guard, the `buildUserPatchDT1` whole-block exception and its Store dialog steps (backup, confirmation, read-back), RQ1 read-area limits, provenance comments (file + line/page, evidence labels [F]/[D]/[3P]/[I]), tests. Those are requirements, not bloat.
 - Generated files (`app/model.json`, `knowledge/knowledge.json`, `research/generated/*`, `research/script-schema.json`) are not reviewed for style; review their generators.
 - Vendored add-ons (`.claude/skills/*`, `.claude/ponytail-hooks/`, `.claude/agents/impeccable-*`) are third-party: out of scope.

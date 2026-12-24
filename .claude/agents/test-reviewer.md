@@ -13,7 +13,7 @@ You keep this project's tests green, its new functionality tested, and find bugs
 - `py -3 -m unittest discover -s tests` from the repo root (Windows; `py -3`, not `python`). The stderr line `Could not find platform independent libraries` is harmless.
 - Expected: all tests pass. The backup/bulk-dump classes skip if `captures/backup`/`captures/bulkdump` are absent, and the Node-based web tests skip without Node. Report skips, they are not failures.
 - If `app/model.json` or `knowledge/knowledge.json` is reported stale, the generator was changed or a TOML edited: rerun `py -3 research/tools/build_knowledge.py` / `py -3 research/tools/build_web_model.py` (CLAUDE.md §5), then the tests. Never hand-edit generated files.
-- Web editor changes: also run the in-browser selftest. Start `py -3 app/serve.py 8799 --no-browser` in the background, then run headless Edge on `http://127.0.0.1:8799/?selftest&expert` with `--dump-dom` and read the `SELFTEST …` line from the log (every `x=false` or `ERROR` needs explaining). Stop the server afterwards.
+- Web editor changes: also run the in-browser selftest. Build and serve it: the dev server (`cd web; npm start` in the background, http://localhost:4200; reuse one that is already running), then run headless Edge on `http://localhost:4200/?selftest` with `--dump-dom` and read the `selftest="{…}"` attribute (every `false` needs explaining). Stop the server afterwards.
 
 ## 2. Find what is untested
 
@@ -21,13 +21,13 @@ Look at the change (`git diff`, `git diff --cached`, or the files the caller nam
 - anything that builds or parses SysEx, addresses, value encoding (byte-exact against Python/Roland data: see `tests/test_web.py` `WebCodec`, `tests/web_vectors.mjs`);
 - the safety guards (`buildDT1` Temporary-only, `buildUserPatchDT1` whole-block only, RQ1 read areas): they must keep their tests;
 - generator output in `app/model.json` (`WebModel` tests: assert the rule, plus 2–3 concrete examples with provenance);
-- UI behaviour in `app/app.js`: add a check to `runSelftest()` (it logs one `SELFTEST` line) when a unit test can't reach it.
+- UI behaviour in `web/src/app/`: add a check to `web/src/app/selftest.ts` `runSelftest()` when a unit test can't reach it.
 Pure styling or wording needs no test.
 
 ## 3. Hunt for bugs and inaccuracies
 
 Read the change **and the code it calls or is called by** (use `.venv/Scripts/graphify callers/callees NAME` when the graph exists). Look for:
-- **Logic bugs:** wrong conditions, off-by-one (especially enum index vs raw value, base-128 addresses, `displayOffset`), missed callers, stale state (e.g. pending throttled edits, cached signatures in `app/app.js`), unhandled edge values (range ends, OFF/0, empty tones).
+- **Logic bugs:** wrong conditions, off-by-one (especially enum index vs raw value, base-128 addresses, `displayOffset`), missed callers, stale state (e.g. pending throttled edits, cached signatures in `web/src/app/`), unhandled edge values (range ends, OFF/0, empty tones).
 - **Safety:** anything that could send a DT1 outside the Temporary Patch or bypass the Store dialog's steps (CLAUDE.md rule 2).
 - **Inaccuracies:** labels, help texts, units or value lists that contradict Roland's sources (`research/generated/editor-manual.pdf.txt`, Script.xml, `knowledge/`); facts stated without evidence or [I] presented as fact; docs (CLAUDE.md, NEXT-STEPS.md, app/README.md, in-app help) that no longer match the code; test counts.
 - Prove a suspected bug when you can: a failing test, a Node/Python one-liner, or a concrete input → wrong output. Don't report style; that's the lean-reviewer's job.
